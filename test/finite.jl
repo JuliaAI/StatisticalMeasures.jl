@@ -130,6 +130,42 @@ end
     @test API.human_name(rand_index) == "Rand index"
 end
 
+@testset "adjusted rand index" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    @test adjusted_rand_index(y, y) == 1.0
+    @test adjusted_rand_index(relabeled_y, y) == 1.0
+    @test adjusted_rand_index(ŷ, y) ≈ 44/109 # scikit-learn: 0.4036697247706422
+    @test adjusted_rand_index(ŷ, y) == AdjustedRandIndex()(ŷ, y)
+    @test adjusted_rand_index(ŷ, y) == adjusted_rand_index(y, ŷ)
+    @test adjusted_rand_index(categorical([1, 1, 2, 2]), categorical([1, 2, 1, 2])) ≈ -0.5
+
+    # degenerate cases, where the index is 0/0, follow scikit-learn:
+    one_cluster = categorical(fill("a", 4))
+    singletons = categorical(1:4)
+    @test adjusted_rand_index(one_cluster, categorical(fill(1, 4))) == 1.0
+    @test adjusted_rand_index(singletons, categorical(4:-1:1)) == 1.0
+    @test adjusted_rand_index(one_cluster[1:1], singletons[1:1]) == 1.0
+    @test adjusted_rand_index(one_cluster, singletons) == 0.0
+
+    y_with_missing = [y; missing]
+    ŷ_with_missing = [missing; ŷ]
+    @test adjusted_rand_index(ŷ_with_missing, y_with_missing) ≈
+        adjusted_rand_index(ŷ[1:end - 1], y[2:end])
+
+    @test API.consumes_multiple_observations(adjusted_rand_index)
+    @test API.kind_of_proxy(adjusted_rand_index) ==
+        StatisticalMeasures.LearnAPI.LabelAmbiguous()
+    @test API.observation_scitype(adjusted_rand_index) <: Union{Missing,Finite}
+    @test !API.supports_weights(adjusted_rand_index)
+    @test !API.supports_class_weights(adjusted_rand_index)
+    @test_throws ArgumentError adjusted_rand_index(ŷ, y, ones(length(y)))
+    @test API.orientation(adjusted_rand_index) == API.Score()
+    @test API.human_name(adjusted_rand_index) == "adjusted Rand index"
+end
+
 @testset "fscore" begin
     # core functionality tested in /test/functions.jl
 
