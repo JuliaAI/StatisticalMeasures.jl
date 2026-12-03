@@ -394,7 +394,9 @@ const kappa = Kappa()
 
 struct _RandIndex end
 
-function (::_RandIndex)(yhat, y)
+# Unordered pair counts shared by the pair-counting clustering measures: all pairs, pairs
+# in the same cluster of `yhat`, of `y`, and of both.
+function _pair_counts(yhat, y)
     pair_count(count) = count * (count - 1.0) / 2
 
     yhat, y = API.skipinvalid(yhat, y; skipnan=false)
@@ -404,6 +406,11 @@ function (::_RandIndex)(yhat, y)
     same_y = sum(pair_count, values(countmap(y)); init=0.0)
     same_both = sum(pair_count, values(countmap(zip(yhat, y))); init=0.0)
 
+    return total_pairs, same_yhat, same_y, same_both
+end
+
+function (::_RandIndex)(yhat, y)
+    total_pairs, same_yhat, same_y, same_both = _pair_counts(yhat, y)
     return (total_pairs - same_yhat - same_y + 2same_both) / total_pairs
 end
 
@@ -446,6 +453,70 @@ assign them to different clusters. The result is invariant to cluster relabeling
 RandIndex
 "$RandIndexDoc"
 const rand_index = RandIndex()
+
+# ---------------------------------------------------
+# AdjustedRandIndex
+
+struct _AdjustedRandIndex end
+
+function (::_AdjustedRandIndex)(yhat, y)
+    total_pairs, same_yhat, same_y, same_both = _pair_counts(yhat, y)
+
+    # Identical partitions. This also catches the 0/0 cases (both clusterings a single
+    # cluster, both all singletons, fewer than two observations), scored 1 as in
+    # scikit-learn.
+    same_yhat == same_y == same_both && return 1.0
+
+    expected = same_yhat * same_y / total_pairs
+    return (same_both - expected) / ((same_yhat + same_y) / 2 - expected)
+end
+
+AdjustedRandIndex() = API.fussy_measure(API.robust_measure(_AdjustedRandIndex()))
+
+const AdjustedRandIndexType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_AdjustedRandIndex}}
+
+# Cluster labels in `yhat` and `y` have independent categorical pools.
+function API.call(measure::AdjustedRandIndexType, yhat, y, weight_args...)
+    API.check_numobs(yhat, y)
+    API.check_weight_support(measure, weight_args...)
+    return getfield(measure, :atom)(yhat, y, weight_args...)
+end
+
+@trait(
+    _AdjustedRandIndex,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Score(),
+    human_name="adjusted Rand index",
+)
+
+@fix_show AdjustedRandIndex::AdjustedRandIndexType
+
+register(AdjustedRandIndex, "adjusted_rand_index")
+
+const AdjustedRandIndexDoc = docstring(
+    "AdjustedRandIndex()",
+    scitype=DOC_FINITE,
+    body=
+"""
+Compute the Hubert & Arabie adjusted Rand index, the [`RandIndex`](@ref) corrected for the
+agreement expected by chance between two clusterings. It is 1 for identical clusterings,
+close to 0 for independent ones, and can be negative. The result is invariant to cluster
+relabeling. In the degenerate cases where the index is undefined, such as both clusterings
+putting every observation in a single cluster, or both putting each observation in its own
+cluster, 1 is returned, as in scikit-learn.
+
+Reference: L. Hubert and P. Arabie (1985), Comparing partitions, *Journal of
+Classification* 2, 193–218.
+""",
+)
+
+"$AdjustedRandIndexDoc"
+AdjustedRandIndex
+"$AdjustedRandIndexDoc"
+const adjusted_rand_index = AdjustedRandIndex()
 
 # ------------------------------------------------------------------
 # MatthewsCorrelation
