@@ -104,6 +104,54 @@ end
     @test kappa(ŷ_m, y_m) ≈ CM.kappa(CM.confmat(ŷ_m, y_m))
 end
 
+@testset "pair counts helper" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+
+    # cluster sizes 4, 6 in `ŷ`; 3, 3, 4 in `y`; 3, 1, 2, 4 jointly
+    @test StatisticalMeasures._pair_counts(ŷ, y) == (45.0, 21.0, 12.0, 10.0)
+
+    # fewer than two observations leaves no pair to count
+    @test StatisticalMeasures._pair_counts(ŷ[1:1], y[1:1]) == (0.0, 0.0, 0.0, 0.0)
+
+    # a single cluster pairs every observation, singletons pair none
+    @test StatisticalMeasures._pair_counts(categorical(fill("a", 4)), categorical(1:4)) ==
+        (6.0, 6.0, 0.0, 0.0)
+
+    # observations missing from either argument are dropped before counting
+    @test StatisticalMeasures._pair_counts([ŷ; missing], [y; missing]) ==
+        StatisticalMeasures._pair_counts(ŷ, y)
+    @test StatisticalMeasures._pair_counts([missing; ŷ], [y; missing]) ==
+        StatisticalMeasures._pair_counts(ŷ[1:end - 1], y[2:end])
+end
+
+@testset "label entropies helper" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    entropy_ŷ, entropy_y, entropy_joint = StatisticalMeasures._label_entropies(ŷ, y)
+
+    # cluster sizes 4, 6 in `ŷ`; 3, 3, 4 in `y`; 3, 1, 2, 4 jointly
+    @test entropy_ŷ ≈ -(0.4log(0.4) + 0.6log(0.6))
+    @test entropy_y ≈ -(2*0.3log(0.3) + 0.4log(0.4))
+    @test entropy_joint ≈ -(0.3log(0.3) + 0.1log(0.1) + 0.2log(0.2) + 0.4log(0.4))
+
+    # a single cluster carries no information
+    @test StatisticalMeasures._label_entropies(categorical(fill("a", 4)), y[1:4])[1] == 0.0
+
+    # sorting the counts leaves relabeling without an effect, bit for bit
+    @test StatisticalMeasures._label_entropies(ŷ, relabeled_y) ==
+        (entropy_ŷ, entropy_y, entropy_joint)
+
+    # the joint entropy of a clustering with itself is its own entropy
+    @test StatisticalMeasures._label_entropies(y, y) == (entropy_y, entropy_y, entropy_y)
+
+    # observations missing from either argument are dropped before counting
+    @test StatisticalMeasures._label_entropies([ŷ; missing], [y; missing]) ==
+        (entropy_ŷ, entropy_y, entropy_joint)
+end
+
 @testset "rand index" begin
     y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
     ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
@@ -164,6 +212,124 @@ end
     @test_throws ArgumentError adjusted_rand_index(ŷ, y, ones(length(y)))
     @test API.orientation(adjusted_rand_index) == API.Score()
     @test API.human_name(adjusted_rand_index) == "adjusted Rand index"
+end
+
+@testset "variation of information" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    @test variation_of_information(y, y) == 0.0
+    @test variation_of_information(relabeled_y, y) == 0.0
+    @test variation_of_information(ŷ, y) ≈ 0.7977968093128549 # Clustering.jl: `varinfo`
+    @test variation_of_information(ŷ, y) == VariationOfInformation()(ŷ, y)
+    @test variation_of_information(ŷ, y) == variation_of_information(y, ŷ)
+
+    # with no information in common the distance is the sum of the two entropies
+    @test variation_of_information(categorical(1:4), categorical(fill("a", 4))) ≈ log(4)
+    @test variation_of_information(categorical([1, 1, 2, 2]), categorical([1, 2, 1, 2])) ≈
+        2log(2)
+
+    # it is the two entropies less twice the mutual information
+    entropy_ŷ, entropy_y, _ = StatisticalMeasures._label_entropies(ŷ, y)
+    @test variation_of_information(ŷ, y) ≈
+        entropy_ŷ + entropy_y - 2mutual_information(ŷ, y)
+
+    y_with_missing = [y; missing]
+    ŷ_with_missing = [missing; ŷ]
+    @test variation_of_information(ŷ_with_missing, y_with_missing) ≈
+        variation_of_information(ŷ[1:end - 1], y[2:end])
+
+    @test API.consumes_multiple_observations(variation_of_information)
+    @test API.kind_of_proxy(variation_of_information) ==
+        StatisticalMeasures.LearnAPI.LabelAmbiguous()
+    @test API.observation_scitype(variation_of_information) <: Union{Missing,Finite}
+    @test !API.supports_weights(variation_of_information)
+    @test !API.supports_class_weights(variation_of_information)
+    @test_throws ArgumentError variation_of_information(ŷ, y, ones(length(y)))
+    @test API.orientation(variation_of_information) == API.Loss()
+    @test API.human_name(variation_of_information) == "variation of information"
+end
+
+@testset "v measure" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    @test v_measure(y, y) == 1.0
+    @test v_measure(relabeled_y, y) == 1.0
+    @test v_measure(ŷ, y) ≈ 0.547198173770654 # Clustering.jl: `vmeasure`
+    @test v_measure(ŷ, y) == VMeasure()(ŷ, y)
+    @test v_measure(ŷ, y) == v_measure(y, ŷ)
+
+    # at `beta = 1` it is the mutual information over the mean of the two entropies
+    entropy_ŷ, entropy_y, _ = StatisticalMeasures._label_entropies(ŷ, y)
+    @test v_measure(ŷ, y) ≈ 2mutual_information(ŷ, y) / (entropy_ŷ + entropy_y)
+
+    # `beta` trades homogeneity off against completeness, and breaks the symmetry
+    # (Clustering.jl's `vmeasure(y, ŷ; β=2)`):
+    @test VMeasure(beta=2.0)(ŷ, y) ≈ 0.5939292806475838
+    @test VMeasure(β=2.0)(ŷ, y) == VMeasure(beta=2.0)(ŷ, y)
+    @test VMeasure(beta=2.0)(ŷ, y) > v_measure(ŷ, y) > VMeasure(beta=0.5)(ŷ, y)
+    @test VMeasure(beta=2.0)(ŷ, y) != VMeasure(beta=2.0)(y, ŷ)
+
+    # a single cluster against a single class is perfect agreement, and against the other
+    # extreme shares nothing
+    one_cluster = categorical(fill("a", 4))
+    singletons = categorical(1:4)
+    @test v_measure(one_cluster, categorical(fill(1, 4))) == 1.0
+    @test v_measure(one_cluster, singletons) == 0.0
+    @test v_measure(singletons, one_cluster) == 0.0
+
+    # both components vanish here, where Clustering.jl returns `NaN`
+    @test v_measure(categorical([1, 1, 2, 2]), categorical([1, 2, 1, 2])) == 0.0
+
+    y_with_missing = [y; missing]
+    ŷ_with_missing = [missing; ŷ]
+    @test v_measure(ŷ_with_missing, y_with_missing) ≈ v_measure(ŷ[1:end - 1], y[2:end])
+
+    @test API.consumes_multiple_observations(v_measure)
+    @test API.kind_of_proxy(v_measure) == StatisticalMeasures.LearnAPI.LabelAmbiguous()
+    @test API.observation_scitype(v_measure) <: Union{Missing,Finite}
+    @test !API.supports_weights(v_measure)
+    @test !API.supports_class_weights(v_measure)
+    @test_throws ArgumentError v_measure(ŷ, y, ones(length(y)))
+    @test API.orientation(v_measure) == API.Score()
+    @test API.human_name(v_measure) == "V-measure"
+end
+
+@testset "mutual information" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    _, entropy_y, _ = StatisticalMeasures._label_entropies(ŷ, y)
+
+    # a clustering tells its own entropy about itself, so the measure is not normalized
+    @test mutual_information(y, y) == entropy_y
+    @test mutual_information(relabeled_y, y) == entropy_y
+    # Clustering.jl: `mutualinfo(..., normed=false)`
+    @test mutual_information(ŷ, y) ≈ 0.4820574165208127
+    @test mutual_information(ŷ, y) == MutualInformation()(ŷ, y)
+    @test mutual_information(ŷ, y) == mutual_information(y, ŷ)
+
+    @test mutual_information(categorical(1:4), categorical(fill("a", 4))) == 0.0
+    @test mutual_information(categorical([1, 1, 2, 2]), categorical([1, 2, 1, 2])) == 0.0
+
+    y_with_missing = [y; missing]
+    ŷ_with_missing = [missing; ŷ]
+    @test mutual_information(ŷ_with_missing, y_with_missing) ≈
+        mutual_information(ŷ[1:end - 1], y[2:end])
+
+    @test API.consumes_multiple_observations(mutual_information)
+    @test API.kind_of_proxy(mutual_information) ==
+        StatisticalMeasures.LearnAPI.LabelAmbiguous()
+    @test API.observation_scitype(mutual_information) <: Union{Missing,Finite}
+    @test !API.supports_weights(mutual_information)
+    @test !API.supports_class_weights(mutual_information)
+    @test_throws ArgumentError mutual_information(ŷ, y, ones(length(y)))
+    @test API.orientation(mutual_information) == API.Score()
+    @test API.human_name(mutual_information) == "mutual information"
 end
 
 @testset "fscore" begin
