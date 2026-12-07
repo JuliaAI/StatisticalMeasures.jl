@@ -214,6 +214,38 @@ end
     @test API.human_name(adjusted_rand_index) == "adjusted Rand index"
 end
 
+@testset "hubert index" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    @test hubert_index(y, y) == 1.0
+    @test hubert_index(relabeled_y, y) == 1.0
+    @test hubert_index(ŷ, y) ≈ 19/45 # Clustering.jl: 0.4222222222222222
+    @test hubert_index(ŷ, y) ≈ 2*rand_index(ŷ, y) - 1
+    @test hubert_index(ŷ, y) == HubertIndex()(ŷ, y)
+    @test hubert_index(ŷ, y) == hubert_index(y, ŷ)
+
+    @test hubert_index(categorical([1, 1, 2, 2]), categorical([1, 2, 1, 2])) ≈ -1/3
+
+    # the clusterings disagree on every pair: one cluster against all singletons
+    @test hubert_index(categorical(1:4), categorical(fill("a", 4))) == -1.0
+
+    y_with_missing = [y; missing]
+    ŷ_with_missing = [missing; ŷ]
+    @test hubert_index(ŷ_with_missing, y_with_missing) ≈
+        hubert_index(ŷ[1:end - 1], y[2:end])
+
+    @test API.consumes_multiple_observations(hubert_index)
+    @test API.kind_of_proxy(hubert_index) == StatisticalMeasures.LearnAPI.LabelAmbiguous()
+    @test API.observation_scitype(hubert_index) <: Union{Missing,Finite}
+    @test !API.supports_weights(hubert_index)
+    @test !API.supports_class_weights(hubert_index)
+    @test_throws ArgumentError hubert_index(ŷ, y, ones(length(y)))
+    @test API.orientation(hubert_index) == API.Score()
+    @test API.human_name(hubert_index) == "Hubert's index"
+end
+
 @testset "variation of information" begin
     y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
     ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])

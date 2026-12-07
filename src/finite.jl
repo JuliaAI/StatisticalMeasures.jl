@@ -519,6 +519,64 @@ AdjustedRandIndex
 const adjusted_rand_index = AdjustedRandIndex()
 
 # ---------------------------------------------------
+# HubertIndex
+
+struct _HubertIndex end
+
+# Unlike the adjusted index this needs no degenerate case: the denominator vanishes only
+# when there are fewer than two observations, where `rand_index` is undefined too.
+function (::_HubertIndex)(yhat, y)
+    total_pairs, same_yhat, same_y, same_both = _pair_counts(yhat, y)
+    agreeing_pairs = total_pairs - same_yhat - same_y + 2same_both
+    return (2agreeing_pairs - total_pairs) / total_pairs
+end
+
+HubertIndex() = API.fussy_measure(API.robust_measure(_HubertIndex()))
+
+const HubertIndexType = API.FussyMeasure{<:API.RobustMeasure{<:_HubertIndex}}
+
+# Cluster labels in `yhat` and `y` have independent categorical pools.
+function API.call(measure::HubertIndexType, yhat, y, weight_args...)
+    API.check_numobs(yhat, y)
+    API.check_weight_support(measure, weight_args...)
+    return getfield(measure, :atom)(yhat, y, weight_args...)
+end
+
+@trait(
+    _HubertIndex,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Score(),
+    human_name="Hubert's index",
+)
+
+@fix_show HubertIndex::HubertIndexType
+
+register(HubertIndex, "hubert_index")
+
+const HubertIndexDoc = docstring(
+    "HubertIndex()",
+    scitype=DOC_FINITE,
+    body=
+"""
+Compute the proportion of pairs of observations on which two clusterings agree, less the
+proportion on which they disagree. Two clusterings agree on a pair when both assign its
+observations to the same cluster or both assign them to different clusters. The result is
+`2r - 1` for `r` the [`RandIndex`](@ref), so it is 1 for identical clusterings, -1 when
+the clusterings disagree on every pair, and invariant to cluster relabeling.
+
+Reference: L. Hubert (1977), Nominal scale response agreement as a generalized
+correlation, *British Journal of Mathematical and Statistical Psychology* 30, 98–103.
+""",
+)
+
+"$HubertIndexDoc"
+HubertIndex
+"$HubertIndexDoc"
+const hubert_index = HubertIndex()
+
+# ---------------------------------------------------
 # VariationOfInformation
 
 struct _VariationOfInformation end
