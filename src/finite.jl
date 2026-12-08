@@ -575,7 +575,58 @@ correlation, *British Journal of Mathematical and Statistical Psychology* 30, 98
 HubertIndex
 "$HubertIndexDoc"
 const hubert_index = HubertIndex()
+# ---------------------------------------------------
+# MirkinIndex
 
+struct _MirkinIndex end
+
+function (::_MirkinIndex)(yhat, y)
+    _, same_yhat, same_y, same_both = _pair_counts(yhat, y)
+
+    return 2 * (same_yhat + same_y - 2 * same_both)
+end
+
+MirkinIndex() = API.fussy_measure(API.robust_measure(_MirkinIndex()))
+
+const MirkinIndexType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_MirkinIndex}}
+
+# Cluster labels in `yhat` and `y` have independent categorical pools.
+function API.call(measure::MirkinIndexType, yhat, y, weight_args...)
+    API.check_numobs(yhat, y)
+    API.check_weight_support(measure, weight_args...)
+    return getfield(measure, :atom)(yhat, y, weight_args...)
+end
+
+@trait(
+    _MirkinIndex,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Loss(),
+    human_name="Mirkin's index",
+)
+
+@fix_show MirkinIndex::MirkinIndexType
+
+register(MirkinIndex, "mirkin_index")
+
+const MirkinIndexDoc = docstring(
+    "MirkinIndex()",
+    scitype=DOC_FINITE,
+    body=
+"""
+Compute the Mirkin index, which is twice the number of pairs of observations
+that are assigned to the same cluster in one clustering and different clusters
+in the other. The result is zero for identical clusterings and is invariant to
+cluster relabeling.
+""",
+)
+
+"$MirkinIndexDoc"
+MirkinIndex
+"$MirkinIndexDoc"
+const mirkin_index = MirkinIndex()
 # ------------------------------------------------------------------
 # MatthewsCorrelation
 

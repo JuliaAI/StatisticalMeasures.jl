@@ -166,6 +166,33 @@ end
     @test API.human_name(adjusted_rand_index) == "adjusted Rand index"
 end
 
+@testset "mirkin index" begin
+    y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
+    ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
+    relabeled_y = categorical([3, 3, 3, 2, 2, 2, 1, 1, 1, 1])
+
+    @test mirkin_index(y, y) == 0.0
+    @test mirkin_index(relabeled_y, y) == 0.0
+    @test mirkin_index(ŷ, y) == 26.0
+    @test mirkin_index(ŷ, y) == MirkinIndex()(ŷ, y)
+    @test mirkin_index(ŷ, y) == mirkin_index(y, ŷ)
+
+    y_with_missing = [y; missing]
+    ŷ_with_missing = [missing; ŷ]
+    @test mirkin_index(ŷ_with_missing, y_with_missing) ≈
+        mirkin_index(ŷ[1:end - 1], y[2:end])
+
+    @test API.consumes_multiple_observations(mirkin_index)
+    @test API.kind_of_proxy(mirkin_index) ==
+        StatisticalMeasures.LearnAPI.LabelAmbiguous()
+    @test API.observation_scitype(mirkin_index) <: Union{Missing,Finite}
+    @test !API.supports_weights(mirkin_index)
+    @test !API.supports_class_weights(mirkin_index)
+    @test_throws ArgumentError mirkin_index(ŷ, y, ones(length(y)))
+    @test API.orientation(mirkin_index) == API.Loss()
+    @test API.human_name(mirkin_index) == "Mirkin's index"
+end
+
 @testset "hubert index" begin
     y = categorical([1, 1, 1, 2, 2, 2, 3, 3, 3, 3])
     ŷ = categorical([1, 1, 1, 1, 2, 2, 2, 2, 2, 2])
