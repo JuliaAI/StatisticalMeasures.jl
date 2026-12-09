@@ -623,12 +623,12 @@ const VariationOfInformationDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the variation of information between two clusterings, the sum of the conditional
+Computes the variation of information between two clusterings, the sum of the conditional
 entropies ``H(y|ŷ)`` and ``H(ŷ|y)``, measured in nats. It is 0 for identical clusterings,
-grows as they share less information, and is invariant to cluster relabeling. Unlike the
-other clustering measures here it is a distance rather than an agreement score: it is a
-metric on partitions, and it is unbounded above, although it never exceeds the logarithm
-of the number of observations.
+grows as they share less information, and is invariant to cluster relabeling. Unlike most
+clustering measures, such as [`RandIndex()`](@ref), the variation of information is a
+distance rather than an agreement score: it is a metric on partitions, and it is
+unbounded above, although it never exceeds the logarithm of the number of observations.
 
 Reference: M. Meilă (2003), Comparing clusterings by the variation of information,
 *Learning Theory and Kernel Machines*, Lecture Notes in Computer Science 2777, 173–187.
@@ -689,7 +689,7 @@ const VMeasureDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the V-measure between two clusterings, the weighted harmonic mean of
+Computes the V-measure between two clusterings, the weighted harmonic mean of
 *homogeneity*, the degree to which each cluster of `ŷ` draws its observations from a
 single class of `y`, and *completeness*, the degree to which each class of `y` is gathered
 into a single cluster of `ŷ`. Both components are normalized to ``[0, 1]``, so the
@@ -742,7 +742,7 @@ const MutualInformationDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the mutual information between two clusterings, ``H(ŷ) + H(y) - H(ŷ, y)``,
+Computes the mutual information between two clusterings, ``H(ŷ) + H(y) - H(ŷ, y)``,
 measured in nats. It is 0 when the clusterings share no information, grows with how much
 one says about the other, and is invariant to cluster relabeling. It is not normalized: for
 identical clusterings it is the entropy of the clustering itself rather than 1. For a
