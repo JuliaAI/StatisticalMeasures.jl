@@ -576,6 +576,198 @@ HubertIndex
 "$HubertIndexDoc"
 const hubert_index = HubertIndex()
 
+# ---------------------------------------------------
+# VariationOfInformation
+
+struct _VariationOfInformation end
+
+# Shannon entropies, in nats, shared by the information-theoretic clustering measures: of
+# the `yhat` clustering, of the `y` clustering, and of the two taken jointly. The counts
+# are sorted so that the entropies depend only on the cluster sizes, which makes
+# invariance to cluster relabeling exact rather than approximate.
+function _label_entropies(yhat, y)
+    yhat, y = API.skipinvalid(yhat, y; skipnan=false)
+
+    n = length(y)
+    label_entropy(labels) = entropy(sort!(collect(values(countmap(labels)))) / n)
+
+    return label_entropy(yhat), label_entropy(y), label_entropy(zip(yhat, y))
+end
+
+function (::_VariationOfInformation)(yhat, y)
+    entropy_yhat, entropy_y, entropy_joint = _label_entropies(yhat, y)
+    return 2entropy_joint - entropy_yhat - entropy_y
+end
+
+VariationOfInformation() =
+    API.fussy_measure(API.robust_measure(_VariationOfInformation()))
+
+const VariationOfInformationType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_VariationOfInformation}}
+
+@trait(
+    _VariationOfInformation,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Loss(),
+    human_name="variation of information",
+)
+
+@fix_show VariationOfInformation::VariationOfInformationType
+
+register(VariationOfInformation, "variation_of_information")
+
+const VariationOfInformationDoc = docstring(
+    "VariationOfInformation()",
+    scitype=DOC_FINITE,
+    body=
+"""
+Computes the variation of information between two clusterings, the sum of the conditional
+entropies ``H(y|ŷ)`` and ``H(ŷ|y)``, measured in nats. It is 0 for identical clusterings,
+grows as they share less information, and is invariant to cluster relabeling. Unlike most
+clustering measures, such as [`RandIndex()`](@ref), the variation of information is a
+distance rather than an agreement score: it is a metric on partitions, and it is
+unbounded above, although it never exceeds the logarithm of the number of observations.
+
+Reference: M. Meilă (2003), Comparing clusterings by the variation of information,
+*Learning Theory and Kernel Machines*, Lecture Notes in Computer Science 2777, 173–187.
+""",
+)
+
+"$VariationOfInformationDoc"
+VariationOfInformation
+"$VariationOfInformationDoc"
+const variation_of_information = VariationOfInformation()
+
+# ---------------------------------------------------
+# VMeasure
+
+struct _VMeasure{T<:Real}
+    beta::T
+end
+
+function (measure::_VMeasure)(yhat, y)
+    entropy_yhat, entropy_y, entropy_joint = _label_entropies(yhat, y)
+    information = entropy_yhat + entropy_y - entropy_joint
+
+    # A component whose conditioning entropy vanishes is 1, as in scikit-learn and
+    # Clustering.jl: a single class in `y` is trivially homogeneous, and a single cluster
+    # in `yhat` trivially gathers each class in one place.
+    homogeneity = iszero(entropy_y) ? 1.0 : information / entropy_y
+    completeness = iszero(entropy_yhat) ? 1.0 : information / entropy_yhat
+
+    # Clusterings sharing no information, where both components vanish, score 0 as in
+    # scikit-learn, rather than 0/0.
+    iszero(homogeneity + completeness) && return 0.0
+
+    beta = measure.beta
+    return (1 + beta) * homogeneity * completeness /
+        (beta * homogeneity + completeness)
+end
+
+VMeasure(beta) = _VMeasure(beta) |> API.robust_measure |> API.fussy_measure
+VMeasure(; β=1.0, beta=β) = VMeasure(beta)
+
+const VMeasureType = API.FussyMeasure{<:API.RobustMeasure{<:_VMeasure}}
+
+@trait(
+    _VMeasure,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Score(),
+    human_name="V-measure",
+)
+
+@fix_show VMeasure::VMeasureType
+
+register(VMeasure, "v_measure")
+
+const VMeasureDoc = docstring(
+    "VMeasure(; beta=1.0)",
+    scitype=DOC_FINITE,
+    body=
+"""
+Computes the V-measure between two clusterings, the weighted harmonic mean of
+*homogeneity*, the degree to which each cluster of `ŷ` draws its observations from a
+single class of `y`, and *completeness*, the degree to which each class of `y` is gathered
+into a single cluster of `ŷ`. Both components are normalized to ``[0, 1]``, so the
+result is 1 for identical clusterings and 0 for clusterings sharing no information, and it
+is invariant to cluster relabeling. Choose `beta > 1` to weight completeness more
+strongly, `beta < 1` to weight homogeneity more strongly. For `beta = 1` the measure is
+symmetric in its arguments and coincides with the [`MutualInformation`](@ref) normalized
+by the mean of the two entropies.
+
+Reference: A. Rosenberg and J. Hirschberg (2007), V-measure: a conditional entropy-based
+external cluster evaluation measure, *Proceedings of the 2007 Joint Conference on
+EMNLP-CoNLL*, 410–420.
+""",
+)
+
+"$VMeasureDoc"
+VMeasure
+"$VMeasureDoc"
+const v_measure = VMeasure()
+
+# ---------------------------------------------------
+# MutualInformation
+
+struct _MutualInformation end
+
+function (::_MutualInformation)(yhat, y)
+    entropy_yhat, entropy_y, entropy_joint = _label_entropies(yhat, y)
+    return entropy_yhat + entropy_y - entropy_joint
+end
+
+MutualInformation() = API.fussy_measure(API.robust_measure(_MutualInformation()))
+
+const MutualInformationType = API.FussyMeasure{<:API.RobustMeasure{<:_MutualInformation}}
+
+@trait(
+    _MutualInformation,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Score(),
+    human_name="mutual information",
+)
+
+@fix_show MutualInformation::MutualInformationType
+
+register(MutualInformation, "mutual_information")
+
+const MutualInformationDoc = docstring(
+    "MutualInformation()",
+    scitype=DOC_FINITE,
+    body=
+"""
+Computes the mutual information between two clusterings, ``H(ŷ) + H(y) - H(ŷ, y)``,
+measured in nats. It is 0 when the clusterings share no information, grows with how much
+one says about the other, and is invariant to cluster relabeling. It is not normalized: for
+identical clusterings it is the entropy of the clustering itself rather than 1. For a
+normalized variant, see [`VMeasure`](@ref).
+""",
+)
+
+"$MutualInformationDoc"
+MutualInformation
+"$MutualInformationDoc"
+const mutual_information = MutualInformation()
+
+# ---------------------------------------------------
+# shared `call` for the entropy-based clustering measures
+
+const EntropyClusteringMeasureType =
+    Union{VariationOfInformationType,VMeasureType,MutualInformationType}
+
+# Cluster labels in `yhat` and `y` have independent categorical pools.
+function API.call(measure::EntropyClusteringMeasureType, yhat, y, weight_args...)
+    API.check_numobs(yhat, y)
+    API.check_weight_support(measure, weight_args...)
+    return getfield(measure, :atom)(yhat, y, weight_args...)
+end
+
 # ------------------------------------------------------------------
 # MatthewsCorrelation
 
