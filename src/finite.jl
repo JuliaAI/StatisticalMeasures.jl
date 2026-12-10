@@ -443,7 +443,7 @@ const RandIndexDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the proportion of pairs of observations on which two clusterings agree. Two
+Computes the proportion of pairs of observations on which two clusterings agree. Two
 clusterings agree on a pair when both assign its observations to the same cluster or both
 assign them to different clusters. The result is invariant to cluster relabeling.
 """,
@@ -501,7 +501,7 @@ const AdjustedRandIndexDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the Hubert & Arabie adjusted Rand index, the [`RandIndex`](@ref) corrected for the
+Computes the Hubert & Arabie adjusted Rand index, the [`RandIndex`](@ref) corrected for the
 agreement expected by chance between two clusterings. It is 1 for identical clusterings,
 close to 0 for independent ones, and can be negative. The result is invariant to cluster
 relabeling. In the degenerate cases where the index is undefined, such as both clusterings
@@ -560,7 +560,7 @@ const HubertIndexDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the proportion of pairs of observations on which two clusterings agree, less the
+Computes the proportion of pairs of observations on which two clusterings agree, less the
 proportion on which they disagree. Two clusterings agree on a pair when both assign its
 observations to the same cluster or both assign them to different clusters. The result is
 `2r - 1` for `r` the [`RandIndex`](@ref), so it is 1 for identical clusterings, -1 when
