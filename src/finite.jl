@@ -767,7 +767,78 @@ function API.call(measure::EntropyClusteringMeasureType, yhat, y, weight_args...
     API.check_weight_support(measure, weight_args...)
     return getfield(measure, :atom)(yhat, y, weight_args...)
 end
+# ---------------------------------------------------
+# MirkinIndex
 
+struct _MirkinIndex
+    normalize::Bool
+end
+
+function (measure::_MirkinIndex)(yhat, y)
+    total_pairs, same_yhat, same_y, same_both = _pair_counts(yhat, y)
+    disagreements = same_yhat + same_y - 2 * same_both
+    if measure.normalize
+        return disagreements / total_pairs
+    end
+
+    return 2 * disagreements
+end
+
+MirkinIndex(; normalize=false) =
+    API.fussy_measure(API.robust_measure(_MirkinIndex(normalize)))
+
+const MirkinIndexType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_MirkinIndex}}
+
+# Cluster labels in `yhat` and `y` have independent categorical pools.
+function API.call(measure::MirkinIndexType, yhat, y, weight_args...)
+    API.check_numobs(yhat, y)
+    API.check_weight_support(measure, weight_args...)
+    return getfield(measure, :atom)(yhat, y, weight_args...)
+end
+
+@trait(
+    _MirkinIndex,
+    consumes_multiple_observations=true,
+    kind_of_proxy=LearnAPI.LabelAmbiguous(),
+    observation_scitype=Union{Missing,Finite},
+    orientation=Loss(),
+    human_name="Mirkin's index",
+)
+
+@fix_show MirkinIndex::MirkinIndexType
+
+register(MirkinIndex, "mirkin_index")
+
+const MirkinIndexDoc = docstring(
+    "MirkinIndex(; normalize=false)",
+    scitype=DOC_FINITE,
+    body=
+"""
+Computes the Mirkin index, which is twice the number of pairs of observations
+that are assigned to the same cluster in one clustering and different clusters
+in the other. The result is zero for identical clusterings and is invariant to
+cluster relabeling.
+
+Setting `normalize=true` returns the proportion of disagreeing pairs,
+equivalent to `1 - RandIndex()`.
+
+Parameters:
+- `normalize=false`: Returns the original, unnormalized Mirkin index.
+- `normalize=true`: Returns the proportion of disagreeing pairs,
+  equivalent to `1 - RandIndex()`.
+
+Reference:
+M. Meilă (2007). Comparing clusterings—an information based distance.
+Journal of Multivariate Analysis, 98(5), 873-895.
+https://doi.org/10.1016/j.jmva.2006.11.013
+""",
+)
+
+"$MirkinIndexDoc"
+MirkinIndex
+"$MirkinIndexDoc"
+const mirkin_index = MirkinIndex()
 # ------------------------------------------------------------------
 # MatthewsCorrelation
 
