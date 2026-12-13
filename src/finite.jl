@@ -815,7 +815,7 @@ const MirkinIndexDoc = docstring(
     scitype=DOC_FINITE,
     body=
 """
-Compute the Mirkin index, which is twice the number of pairs of observations
+Computes the Mirkin index, which is twice the number of pairs of observations
 that are assigned to the same cluster in one clustering and different clusters
 in the other. The result is zero for identical clusterings and is invariant to
 cluster relabeling.
