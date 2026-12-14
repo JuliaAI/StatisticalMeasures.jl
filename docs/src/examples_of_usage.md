@@ -33,9 +33,11 @@ bacc == BalancedAccuracy() == BalancedAccuracy(adjusted=false)
 - [Probabilistic classification](@ref)
 - [Non-probabilistic regression](@ref)
 - [Probabilistic regression](@ref)
+- [Non-probabilistic clustering](@ref)
 - [Custom multi-target measures](@ref)
 - [Using losses from LossFunctions.jl](@ref)
 - [Measure search (experimental feature)](@ref)
+
 
 ## Binary classification
 
@@ -248,6 +250,33 @@ ŷ[1]
 
 ```@example 26
 brier_loss(ŷ, y)
+```
+
+## Non-probabilistic clustering
+
+```@example 99
+using StatisticalMeasures
+using CategoricalArrays
+
+y = ["red", "blue", "blue", "green", "green", "green", "red"] |> categorical
+ŷ = levelcode.(y)
+```
+
+Expecting a perfect match here:
+
+```@example 99
+rand_index(ŷ, y)
+```
+
+Imperfect matches:
+
+```@example 99
+ŷ = [3, 1, 1, 2, 2, 4, 3]
+rand_index(ŷ, y)
+```
+
+```@example 99
+VMeasure(beta=0.8)(ŷ, y)
 ```
 
 ## Custom multi-target measures

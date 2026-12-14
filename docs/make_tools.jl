@@ -9,14 +9,14 @@ function table(constructors)
         by = c-> string(traits_given_constructor[c].observation_scitype),
         rev=true,
     )
-    table = "| constructor / instance aliases | observation scitype              |\n"
-    table *= "|:-------------------------------|:---------------------------------|\n"
+    table = "| constructor / instance aliases | `observation_scitype` | `kind_of proxy`  |\n"
+    table *= "|:-------------------------------|:---------------------------------|:--|\n"
     for c in constructors
         traits = traits_given_constructor[c]
         aliases = join(map(a->"`$a`", traits.aliases), ", ")
         scitype = traits.observation_scitype
         proxy = split(string(traits.kind_of_proxy), '.') |> last
-        table *= "| [`$c`](@ref) | `$scitype` |\n"
+        table *= "| [`$c`](@ref) | `$scitype` | `$proxy` |\n"
 #        table *= "| $aliases     |            |\n"
     end
     table
@@ -54,17 +54,20 @@ function write_measures_page(path=PATH_TO_DOCS_SRC)
 - [Classification measures (non-probabilistic)](@ref)
 - [Regression measures (non-probabilistic)](@ref)
 - [Probabilistic measures](@ref)
+- [Clustering measures (non-probabilistic)](@ref)
 
 ## Scientific type of observations
 
 Measures can be classified according to the [scientific
 type](https://juliaai.github.io/ScientificTypes.jl/dev/) of the target observations they
 consume (given by the value of the trait,
-[`$StatisticalMeasuresBase.observation_scitype(measure)`](@ref)):
+[`$StatisticalMeasuresBase.observation_scitype(measure)`](@ref)) and [the kind of
+proxy](https://juliaai.github.io/LearnAPI.jl/dev/reference/#proxy) for the target being
+compared to the true value. Focusing on the first of these:
 
 | observation scitype | meaning                                                |
 |:--------------------|:-------------------------------------------------------|
-| `Finite`            | general classification                                 |
+| `Finite`            | general classification, and clustering                 |
 | `Finite{2}=Binary`  | binary classification                                  |
 | `OrderedFactor`     | classification (class order matters)                   |
 | `OrderedFactor{2}`  | binary classification (order matters)                  |
@@ -121,6 +124,17 @@ string.
             traits_given_constructor[c].kind_of_proxy == LearnAPI.Distribution()
         end
         page *= table(constructors)
+        page *= "\n## Clustering measures (non-probabilistic)\n\n"
+        constructors = filter(all_constructors) do c
+            traits = traits_given_constructor[c]
+            traits.kind_of_proxy == LearnAPI.LabelAmbiguous() &&
+                traits.observation_scitype <: Union{
+                    Union{Missing,Finite},
+                    AbstractArray{<:Union{Missing,Finite}},
+                }
+        end
+        page *= table(constructors)
+
         page *= "## [List of aliases](@id aliases)\n\n"
         page *= "Some of the measures constructed using specific parameter values have "*
             "pre-defined names associated with them that are exported by "*
