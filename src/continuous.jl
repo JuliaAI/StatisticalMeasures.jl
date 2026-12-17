@@ -490,6 +490,53 @@ const multitarget_log_cosh_loss = multitarget_log_cosh
 
 
 # -------------------------------------------------------------------------
+# Median absolute error
+
+struct _MedianAbsoluteError end
+
+function (::_MedianAbsoluteError)(yhat, y)
+    MLUtils.numobs(y) == 0 && return NaN
+    errors = collect(skipmissing(measurements(l1, yhat, y)))
+    return isempty(errors) ? NaN : median!(errors)
+end
+
+MedianAbsoluteError() = _MedianAbsoluteError() |> API.robust_measure |> API.fussy_measure
+
+const MedianAbsoluteErrorType = API.FussyMeasure{<:API.RobustMeasure{<:_MedianAbsoluteError}}
+
+@trait(
+    _MedianAbsoluteError,
+    consumes_multiple_observations = true,
+    kind_of_proxy = LearnAPI.Point(),
+    observation_scitype = Union{Missing,Infinite},
+    orientation = Loss(),
+    human_name = "median absolute error",
+)
+
+@fix_show MedianAbsoluteError::MedianAbsoluteErrorType
+
+register(MedianAbsoluteError, "median_absolute_error", "mdae")
+
+const MedianAbsoluteErrorDoc = docstring(
+    "MedianAbsoluteError()",
+    scitype=DOC_INFINITE,
+    body=
+"""
+Return the median of ``|ŷ_i - y_i|`` over observation pairs ``(ŷ_i, y_i)`` in
+`(ŷ, y)`. Skip pairs with a missing prediction or target. If there are no complete
+pairs, return `NaN`.
+""",
+)
+
+"$MedianAbsoluteErrorDoc"
+MedianAbsoluteError
+"$MedianAbsoluteErrorDoc"
+const mdae = MedianAbsoluteError()
+"$MedianAbsoluteErrorDoc"
+const median_absolute_error = mdae
+
+
+# -------------------------------------------------------------------------
 # R-squared (coefficient of determination)
 
 # type for measure without argument checks:
