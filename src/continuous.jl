@@ -495,7 +495,7 @@ const multitarget_log_cosh_loss = multitarget_log_cosh
 struct _MedianAbsoluteError end
 
 function (::_MedianAbsoluteError)(yhat, y)
-    MLUtils.numobs(y) == 0 && return NaN
+    MLCore.numobs(y) == 0 && return NaN
     errors = collect(skipmissing(measurements(l1, yhat, y)))
     return isempty(errors) ? NaN : median!(errors)
 end

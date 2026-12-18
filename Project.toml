@@ -9,7 +9,7 @@ CategoricalDistributions = "af321ab8-2d2e-40a6-b165-3d674595d28e"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 LearnAPI = "92ad9a40-7767-427a-9ee6-6e577f1266cb"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-MLUtils = "f1d291b0-491e-4a28-83b9-f70985020b54"
+MLCore = "c2834f40-e789-41da-a90e-33b280584a8c"
 MacroTools = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
 OrderedCollections = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
@@ -33,7 +33,7 @@ CategoricalDistributions = "0.2"
 Distributions = "0.25"
 LearnAPI = "1, 2"
 LossFunctions = "0.10, 0.11, 1"
-MLUtils = "0.4"
+MLCore = "1"
 MacroTools = "0.5"
 OrderedCollections = "1, 2"
 PrecompileTools = "1.1"
@@ -46,10 +46,11 @@ julia = "1.10"
 
 [extras]
 LossFunctions = "30fc2ffe-d236-52d8-8643-a9d8f7c094a7"
+MLUtils = "f1d291b0-491e-4a28-83b9-f70985020b54"
 ScientificTypes = "321657f4-b219-11e9-178b-2701a2544e81"
 StableRNGs = "860ef19b-820b-49d6-a774-d7a799459cd3"
 Tables = "bd369af6-aec1-5ad0-b16a-f7cc5008161c"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["LossFunctions", "ScientificTypes", "StableRNGs", "Tables", "Test"]
+test = ["LossFunctions", "MLUtils", "ScientificTypes", "StableRNGs", "Tables", "Test"]

@@ -10,7 +10,7 @@ using StatisticalMeasuresBase
 import StatisticalMeasuresBase as API
 import StatisticalMeasuresBase.unwrap
 import LearnAPI
-import MLUtils
+import MLCore
 using LinearAlgebra
 using StatsBase
 import Distributions
