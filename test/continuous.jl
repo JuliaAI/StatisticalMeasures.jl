@@ -75,4 +75,30 @@ rng = srng(666899)
     end
 end
 
+
+@testset "median absolute error" begin
+    @test mdae([1, 2, 3, 100], [0, 0, 0, 0]) == 2.5
+    @test MedianAbsoluteError()([2, 5, 8], [3, 1, 6]) == 2
+    @test median_absolute_error([1, missing, 3, 11], [0, 4, missing, 3]) == 4.5
+    @test mdae([missing, 3], [missing, 1]) == 2
+    @test isnan(mdae(Int[], Int[]))
+    @test_throws DimensionMismatch mdae([1], Int[])
+    @test isnan(mdae([1, missing], [missing, 2]))
+    @test isnan(mdae([NaN, 1.0], [0.0, 0.0]))
+
+    truth = [1 2; 3 4]
+    prediction = [2 3; 6 9]
+    @test mdae(view(prediction, :, 2), view(truth, :, 2)) == 3
+    @test median_absolute_error === mdae
+
+    traits = measures()[MedianAbsoluteError]
+    @test traits.aliases == ("median_absolute_error", "mdae")
+    @test traits.consumes_multiple_observations
+    @test traits.kind_of_proxy == measures()[RSquared].kind_of_proxy
+    @test traits.observation_scitype == measures()[RSquared].observation_scitype
+    @test traits.orientation == API.Loss()
+    @test !traits.supports_weights
+    @test !traits.supports_class_weights
+end
+
 true
