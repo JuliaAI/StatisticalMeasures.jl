@@ -522,9 +522,9 @@ const MedianAbsoluteErrorDoc = docstring(
     scitype=DOC_INFINITE,
     body=
 """
-Return the median of ``|ŷ_i - y_i|`` over observation pairs ``(ŷ_i, y_i)`` in
-`(ŷ, y)`. Skip pairs with a missing prediction or target. If there are no complete
-pairs, return `NaN`.
+Computes the median of ``|ŷ_i - y_i|`` over observation pairs ``(ŷ_i, y_i)`` in
+`(ŷ, y)`. Pairs with a missing prediction or target are skipped. If there are no
+complete pairs, the result is `NaN`.
 """,
 )
 
