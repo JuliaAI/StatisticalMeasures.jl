@@ -41,6 +41,22 @@ rng = srng(666899)
         @test willmott_d(yhat .+ 1, zeros(length(yhat))) == 0  # yhat .+ 1 ensures it's not all zeros
         @test willmott_d(zeros(4), zeros(4)) == 1
     end
+    let
+        n = length(y)
+        mx, my = mean(yhat), mean(y)
+        sx2 = sum((yhat .- mx).^2)/n
+        sy2 = sum((y .- my).^2)/n
+        sxy = sum((yhat .- mx).*(y .- my))/n
+        @test isapprox(lin_ccc(yhat, y), 2*sxy/(sx2 + sy2 + (mx - my)^2))
+        @test isapprox(ccc(yhat, y), lin_ccc(yhat, y))
+        @test lin_ccc(y, y) == 1
+        @test lin_ccc(fill(2.0, 4), fill(2.0, 4)) == 1
+        # Lin's coefficient is the Pearson correlation times a bias correction
+        # in (0, 1], so a shifted copy correlates perfectly but does not agree
+        @test cor(y .+ 1, y) ≈ 1
+        @test lin_ccc(y .+ 1, y) < 1
+        @test 0 < lin_ccc(yhat, y)/cor(yhat, y) <= 1
+    end
 
     # a multi-target test where there is a parameter:
     y   = rand(rng, 2, 10)

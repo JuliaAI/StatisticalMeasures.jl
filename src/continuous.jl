@@ -644,3 +644,65 @@ References: Willmott [(1981)](https://doi.org/10.1080/02723646.1981.10642213)
 WillmottD
 "$WillmottDDoc"
 const willmott_d = WillmottD()
+
+# -------------------------------------------------------------------------
+# Lin's concordance correlation coefficient
+
+# type for measure without argument checks:
+struct _LinCCC end
+
+function (::_LinCCC)(yhat, y)
+    μyhat = aggregate(yhat)  # mean
+    μy = aggregate(y)        # mean
+    varyhat = aggregate(η -> (η - μyhat)^2, yhat)
+    vary = aggregate(η -> (η - μy)^2, y)
+    cov = multimeasure((a, b) -> (a - μyhat) * (b - μy))(yhat, y)
+    den = varyhat + vary + (μyhat - μy)^2
+    # a zero denominator means both arguments are the same constant
+    return den == 0 ? 1.0 : 2 * cov / den
+end
+
+# constructor for measure with checks:
+LinCCC() = _LinCCC() |> API.robust_measure |> API.fussy_measure
+
+# supertype for measures so-constructed:
+const LinCCCType = API.FussyMeasure{<:API.RobustMeasure{<:_LinCCC}}
+
+@trait(
+    _LinCCC,
+    consumes_multiple_observations = true,
+    kind_of_proxy = LearnAPI.Point(),
+    observation_scitype = Union{Missing,Infinite},
+    orientation = Score(),
+    human_name = "Lin's concordance correlation coefficient",
+)
+
+@fix_show LinCCC::LinCCCType
+
+register(LinCCC, "lin_ccc", "ccc")
+
+const LinCCCDoc = docstring(
+    "LinCCC()",
+    scitype=DOC_INFINITE,
+    body=
+"""
+Returns Lin's concordance correlation coefficient
+
+``ρ_c = \\dfrac{2 s_{ŷy}}{s_ŷ^2 + s_y^2 + (\\bar ŷ - \\bar y)^2}``,
+
+where ``s_ŷ^2``, ``s_y^2`` and ``s_{ŷy}`` are the variances and the covariance taken
+about the means ``\\bar ŷ`` and ``\\bar y``, each divided by the number of observations,
+as in Lin's original definition. The value lies in ``[-1, 1]`` and reaches 1 only when
+every pair falls on the line ``ŷ = y``, so it penalises a shift or a change of scale
+which the Pearson correlation does not.
+
+References: Lin [(1989)](https://doi.org/10.2307/2532051)
+""",
+)
+
+"$LinCCCDoc"
+LinCCC
+"$LinCCCDoc"
+const lin_ccc = LinCCC()
+"$LinCCCDoc"
+const ccc = lin_ccc
