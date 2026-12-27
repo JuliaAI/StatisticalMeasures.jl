@@ -779,3 +779,118 @@ ContinuousBoyceIndex
 const cbi = ContinuousBoyceIndex()
 "$ContinuousBoyceIndexDoc"
 const continuous_boyce_index = ContinuousBoyceIndex()
+
+# ---------------------------------------------------------------------
+# CRPS (Continuous Ranked Probability Score)
+
+struct CRPSOnScalars end
+
+function (::CRPSOnScalars)(ŷ::Distributions.Normal, y::Real)
+    μ, σ = Distributions.params(ŷ)
+    σ == 0 && return float(abs(y - μ))
+    z = (y - μ) / σ
+    std_normal = Distributions.Normal()
+    return σ * (
+        z * (2 * Distributions.cdf(std_normal, z) - 1) +
+        2 * Distributions.pdf(std_normal, z) -
+        inv(sqrt(convert(typeof(float(z)), π)))
+    )
+end
+
+function _crps_discrete(xs::AbstractVector{<:Real}, ps, y::Real)
+    if !issorted(xs)
+        perm = sortperm(xs)
+        xs = @view xs[perm]
+        ps = @view ps[perm]
+    end
+    T = float(promote_type(eltype(xs), eltype(ps), typeof(y)))
+    ead = zero(T)       # E[|X - y|]
+    half_diff = zero(T) # 0.5 * E[|X - X'|]
+    cdf_prev = zero(T)
+    px_prev = zero(T)
+    for (x, p) in zip(xs, ps)
+        x_t = convert(T, x)
+        p_t = convert(T, p)
+        ead += p_t * abs(x_t - y)
+        half_diff += p_t * (x_t * cdf_prev - px_prev)
+        cdf_prev += p_t
+        px_prev += p_t * x_t
+    end
+    return ead - half_diff
+end
+
+function (::CRPSOnScalars)(ŷ::Distributions.DiscreteNonParametric, y::Real)
+    return _crps_discrete(Distributions.support(ŷ), Distributions.probs(ŷ), y)
+end
+
+function (::CRPSOnScalars)(ŷ::AbstractVector{<:Real}, y::Real)
+    n = length(ŷ)
+    n == 0 && throw(ArgumentError("Cannot compute CRPS for an empty vector of draws."))
+    return _crps_discrete(sort(ŷ), Iterators.repeated(inv(float(n)), n), y)
+end
+
+function (::CRPSOnScalars)(ŷ, y)
+    throw(ArgumentError(
+        "CRPS currently only supports `Distributions.Normal`, " *
+        "`Distributions.DiscreteNonParametric`, and `AbstractVector{<:Real}` draws; " *
+        "got `$(typeof(ŷ))`.",
+    ))
+end
+
+_CRPS() = multimeasure(supports_missings_measure(CRPSOnScalars()))
+
+const _CRPSType = API.Multimeasure{
+    <:API.SupportsMissingsMeasure{<:CRPSOnScalars}
+}
+
+CRPS() = fussy_measure(_CRPS() |> robust_measure)
+
+const CRPSType = API.FussyMeasure{<:API.RobustMeasure{<:_CRPSType}}
+
+@fix_show CRPS::CRPSType
+
+@trait(
+    _CRPSType,
+    consumes_multiple_observations = true,
+    kind_of_proxy = LearnAPI.Distribution(),
+    observation_scitype = Union{Missing,Infinite},
+    supports_weights = true,
+    supports_class_weights = false,
+    orientation = Loss(),
+    human_name = "continuous ranked probability score",
+)
+
+register(CRPS, "crps", "continuous_ranked_probability_score")
+
+const CRPSDoc = docstring(
+    "CRPS()",
+    body=
+"""
+Computes the Continuous Ranked Probability Score (CRPS) as a mean of observational losses
+(or weighted mean when `weights` are provided). Lower values indicate better predictions,
+with `0` corresponding to a point mass at the observed value `y`.
+
+For a predictive distribution ``F`` and ground truth ``y \\in \\mathbb{R}``, CRPS is defined
+as:
+
+``\\operatorname{CRPS}(F, y) = \\int_{-\\infty}^{\\infty} (F(x) - \\mathbf{1}\\{y \\le x\\})^2\\,dx
+= \\mathbb{E}_F[|X - y|] - \\frac{1}{2}\\mathbb{E}_F[|X - X'|]``
+
+Currently supported predictive representations for each observation in `ŷ`:
+- `Distributions.Normal`: exact closed-form evaluation.
+- `Distributions.DiscreteNonParametric`: exact ``O(K)`` evaluation from support and
+  probabilities.
+- `AbstractVector{<:Real}`: empirical evaluation from Monte Carlo draws in ``O(N \\log N)``
+  time.
+
+Reference: Gneiting and Raftery [(2007)](https://doi.org/10.1198/016214506000001437).
+""",
+    scitype=DOC_INFINITE,
+)
+
+"$CRPSDoc"
+CRPS
+"$CRPSDoc"
+const crps = CRPS()
+"$CRPSDoc"
+const continuous_ranked_probability_score = crps
