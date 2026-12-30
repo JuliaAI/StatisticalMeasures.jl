@@ -649,9 +649,9 @@ const willmott_d = WillmottD()
 # Lin's concordance correlation coefficient
 
 # type for measure without argument checks:
-struct _LinCCC end
+struct _ConcordanceCorrelationCoefficient end
 
-function (::_LinCCC)(yhat, y)
+function (::_ConcordanceCorrelationCoefficient)(yhat, y)
     μyhat = aggregate(yhat)  # mean
     μy = aggregate(y)        # mean
     varyhat = aggregate(η -> (η - μyhat)^2, yhat)
@@ -663,13 +663,15 @@ function (::_LinCCC)(yhat, y)
 end
 
 # constructor for measure with checks:
-LinCCC() = _LinCCC() |> API.robust_measure |> API.fussy_measure
+ConcordanceCorrelationCoefficient() =
+    _ConcordanceCorrelationCoefficient() |> API.robust_measure |> API.fussy_measure
 
 # supertype for measures so-constructed:
-const LinCCCType = API.FussyMeasure{<:API.RobustMeasure{<:_LinCCC}}
+const ConcordanceCorrelationCoefficientType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_ConcordanceCorrelationCoefficient}}
 
 @trait(
-    _LinCCC,
+    _ConcordanceCorrelationCoefficient,
     consumes_multiple_observations = true,
     kind_of_proxy = LearnAPI.Point(),
     observation_scitype = Union{Missing,Infinite},
@@ -677,16 +679,16 @@ const LinCCCType = API.FussyMeasure{<:API.RobustMeasure{<:_LinCCC}}
     human_name = "Lin's concordance correlation coefficient",
 )
 
-@fix_show LinCCC::LinCCCType
+@fix_show ConcordanceCorrelationCoefficient::ConcordanceCorrelationCoefficientType
 
-register(LinCCC, "lin_ccc", "ccc")
+register(ConcordanceCorrelationCoefficient, "lin_ccc", "concordance_correlation_coefficient")
 
-const LinCCCDoc = docstring(
-    "LinCCC()",
+const ConcordanceCorrelationCoefficientDoc = docstring(
+    "ConcordanceCorrelationCoefficient()",
     scitype=DOC_INFINITE,
     body=
 """
-Returns Lin's concordance correlation coefficient
+Computes Lin's concordance correlation coefficient
 
 ``ρ_c = \\dfrac{2 s_{ŷy}}{s_ŷ^2 + s_y^2 + (\\bar ŷ - \\bar y)^2}``,
 
@@ -700,9 +702,9 @@ References: Lin [(1989)](https://doi.org/10.2307/2532051)
 """,
 )
 
-"$LinCCCDoc"
-LinCCC
-"$LinCCCDoc"
-const lin_ccc = LinCCC()
-"$LinCCCDoc"
-const ccc = lin_ccc
+"$ConcordanceCorrelationCoefficientDoc"
+ConcordanceCorrelationCoefficient
+"$ConcordanceCorrelationCoefficientDoc"
+const lin_ccc = ConcordanceCorrelationCoefficient()
+"$ConcordanceCorrelationCoefficientDoc"
+const concordance_correlation_coefficient = lin_ccc

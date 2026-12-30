@@ -48,7 +48,7 @@ rng = srng(666899)
         sy2 = sum((y .- my).^2)/n
         sxy = sum((yhat .- mx).*(y .- my))/n
         @test isapprox(lin_ccc(yhat, y), 2*sxy/(sx2 + sy2 + (mx - my)^2))
-        @test isapprox(ccc(yhat, y), lin_ccc(yhat, y))
+        @test isapprox(concordance_correlation_coefficient(yhat, y), lin_ccc(yhat, y))
         @test lin_ccc(y, y) == 1
         @test lin_ccc(fill(2.0, 4), fill(2.0, 4)) == 1
         # Lin's coefficient is the Pearson correlation times a bias correction
