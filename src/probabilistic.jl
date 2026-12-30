@@ -781,7 +781,16 @@ const cbi = ContinuousBoyceIndex()
 const continuous_boyce_index = ContinuousBoyceIndex()
 
 # ---------------------------------------------------------------------
-# CRPS (Continuous Ranked Probability Score)
+# ContinuousRankedProbabilityScore (CRPS)
+
+const ERR_CRPS_EMPTY_DRAWS = ArgumentError(
+    "Cannot compute CRPS for an empty vector of draws."
+)
+err_crps_unsupported(ŷ) = ArgumentError(
+    "CRPS currently only supports `Distributions.Normal`, " *
+    "`Distributions.DiscreteNonParametric`, and `AbstractVector{<:Real}` draws; " *
+    "got `$(typeof(ŷ))`.",
+)
 
 struct CRPSOnScalars end
 
@@ -797,12 +806,8 @@ function (::CRPSOnScalars)(ŷ::Distributions.Normal, y::Real)
     )
 end
 
+# Assumes `xs` is sorted in ascending order.
 function _crps_discrete(xs::AbstractVector{<:Real}, ps, y::Real)
-    if !issorted(xs)
-        perm = sortperm(xs)
-        xs = @view xs[perm]
-        ps = @view ps[perm]
-    end
     T = float(promote_type(eltype(xs), eltype(ps), typeof(y)))
     ead = zero(T)       # E[|X - y|]
     half_diff = zero(T) # 0.5 * E[|X - X'|]
@@ -825,32 +830,29 @@ end
 
 function (::CRPSOnScalars)(ŷ::AbstractVector{<:Real}, y::Real)
     n = length(ŷ)
-    n == 0 && throw(ArgumentError("Cannot compute CRPS for an empty vector of draws."))
+    n == 0 && throw(ERR_CRPS_EMPTY_DRAWS)
     return _crps_discrete(sort(ŷ), Iterators.repeated(inv(float(n)), n), y)
 end
 
-function (::CRPSOnScalars)(ŷ, y)
-    throw(ArgumentError(
-        "CRPS currently only supports `Distributions.Normal`, " *
-        "`Distributions.DiscreteNonParametric`, and `AbstractVector{<:Real}` draws; " *
-        "got `$(typeof(ŷ))`.",
-    ))
-end
+(::CRPSOnScalars)(ŷ, y) = throw(err_crps_unsupported(ŷ))
 
-_CRPS() = multimeasure(supports_missings_measure(CRPSOnScalars()))
+_ContinuousRankedProbabilityScore() =
+    multimeasure(supports_missings_measure(CRPSOnScalars()))
 
-const _CRPSType = API.Multimeasure{
+const _ContinuousRankedProbabilityScoreType = API.Multimeasure{
     <:API.SupportsMissingsMeasure{<:CRPSOnScalars}
 }
 
-CRPS() = fussy_measure(_CRPS() |> robust_measure)
+ContinuousRankedProbabilityScore() =
+    fussy_measure(_ContinuousRankedProbabilityScore() |> robust_measure)
 
-const CRPSType = API.FussyMeasure{<:API.RobustMeasure{<:_CRPSType}}
+const ContinuousRankedProbabilityScoreType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_ContinuousRankedProbabilityScoreType}}
 
-@fix_show CRPS::CRPSType
+@fix_show ContinuousRankedProbabilityScore::ContinuousRankedProbabilityScoreType
 
 @trait(
-    _CRPSType,
+    _ContinuousRankedProbabilityScoreType,
     consumes_multiple_observations = true,
     kind_of_proxy = LearnAPI.Distribution(),
     observation_scitype = Union{Missing,Infinite},
@@ -860,10 +862,14 @@ const CRPSType = API.FussyMeasure{<:API.RobustMeasure{<:_CRPSType}}
     human_name = "continuous ranked probability score",
 )
 
-register(CRPS, "crps", "continuous_ranked_probability_score")
+register(
+    ContinuousRankedProbabilityScore,
+    "crps",
+    "continuous_ranked_probability_score",
+)
 
-const CRPSDoc = docstring(
-    "CRPS()",
+const ContinuousRankedProbabilityScoreDoc = docstring(
+    "ContinuousRankedProbabilityScore()",
     body=
 """
 Computes the Continuous Ranked Probability Score (CRPS) as a mean of observational losses
@@ -888,9 +894,9 @@ Reference: Gneiting and Raftery [(2007)](https://doi.org/10.1198/016214506000001
     scitype=DOC_INFINITE,
 )
 
-"$CRPSDoc"
-CRPS
-"$CRPSDoc"
-const crps = CRPS()
-"$CRPSDoc"
+"$ContinuousRankedProbabilityScoreDoc"
+ContinuousRankedProbabilityScore
+"$ContinuousRankedProbabilityScoreDoc"
+const crps = ContinuousRankedProbabilityScore()
+"$ContinuousRankedProbabilityScoreDoc"
 const continuous_ranked_probability_score = crps

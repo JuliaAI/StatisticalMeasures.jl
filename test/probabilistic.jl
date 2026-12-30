@@ -276,13 +276,16 @@ end
     @test isnothing(StatisticalMeasures.l2_check("dummy", yhat[1:0], Float64[]))
 end
 
-@testset "CRPS" begin
-    @test crps === continuous_ranked_probability_score === CRPS()
+@testset "ContinuousRankedProbabilityScore" begin
+    @test crps === continuous_ranked_probability_score ===
+        ContinuousRankedProbabilityScore()
 
     # Normal distribution
     @test crps([Distributions.Normal(3.0, 0.0)], [3.0]) == 0.0
     @test crps([Distributions.Normal(3.0, 0.0)], [5.0]) == 2.0
     @test crps([Distributions.Normal(0.0, 1.0)], [0.0]) ≈ (sqrt(2) - 1) / sqrt(π)
+    # Reference value computed from closed-form Normal CRPS:
+    # σ * (z * (2Φ(z) - 1) + 2ϕ(z) - 1/√π) for μ = 1.5, σ = 2.0, y = 2.3 (z = 0.4)
     @test crps([Distributions.Normal(1.5, 2.0)], [2.3]) ≈ 0.5933761806942994 atol=1e-10
 
     # DiscreteNonParametric
@@ -310,10 +313,11 @@ end
     rng = srng(42)
     mc_draws = rand(rng, Distributions.Normal(1.5, 2.0), 10_000)
     @test crps([mc_draws], [2.3]) ≈ crps([Distributions.Normal(1.5, 2.0)], [2.3]) atol=0.03
-    @test_throws ArgumentError crps([Float64[]], [1.0])
+    @test_throws StatisticalMeasures.ERR_CRPS_EMPTY_DRAWS crps([Float64[]], [1.0])
 
     # Unsupported distribution
-    @test_throws ArgumentError crps([Distributions.Uniform(0, 1)], [0.5])
+    u = Distributions.Uniform(0, 1)
+    @test_throws StatisticalMeasures.err_crps_unsupported(u) crps([u], [0.5])
 
     # Multiple observations, measurements, weights, and missing values
     yhat = [Distributions.Normal(0.0, 1.0), d_two, missing]
@@ -325,15 +329,14 @@ end
     @test crps(yhat, y) ≈ (c1 + c2) / 3
     @test crps(yhat, y, w) ≈ (1.0 * c1 + 3.0 * c2) / 3
 
-    # Traits and registration
-    traits = measures()[CRPS]
-    @test traits.aliases == ("crps", "continuous_ranked_probability_score")
-    @test traits.consumes_multiple_observations
-    @test traits.kind_of_proxy == measures()[LogScore].kind_of_proxy
-    @test traits.observation_scitype == Union{Missing,ST.Infinite}
-    @test traits.supports_weights
-    @test !traits.supports_class_weights
-    @test traits.orientation == API.Loss()
+    # Traits
+    m = ContinuousRankedProbabilityScore()
+    @test API.consumes_multiple_observations(m)
+    @test API.kind_of_proxy(m) == StatisticalMeasures.LearnAPI.Distribution()
+    @test API.observation_scitype(m) == Union{Missing,ST.Infinite}
+    @test API.supports_weights(m)
+    @test !API.supports_class_weights(m)
+    @test API.orientation(m) == API.Loss()
 end
 
 true
