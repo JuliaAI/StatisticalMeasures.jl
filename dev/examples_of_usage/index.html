@@ -50,10 +50,10 @@ Random.seed!()
 y = rand(&quot;ABC&quot;, 1000) |&gt; categorical
 ŷ = rand(&quot;ABC&quot;, 1000) |&gt; categorical
 class_weights = Dict(&#39;A&#39; =&gt; 1, &#39;B&#39; =&gt;2, &#39;C&#39; =&gt; 10)
-MulticlassFScore(beta=0.5, average=MacroAvg())(ŷ, y,  class_weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1.4850440598971828</code></pre><pre><code class="language-julia hljs">MulticlassFScore(beta=0.5, average=NoAvg())(ŷ, y,  class_weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">LittleDict{CategoricalArrays.CategoricalValue{Char, UInt32}, Float64, Tuple{CategoricalArrays.CategoricalValue{Char, UInt32}, CategoricalArrays.CategoricalValue{Char, UInt32}, CategoricalArrays.CategoricalValue{Char, UInt32}}, Tuple{Float64, Float64, Float64}} with 3 entries:
-  CategoricalValue(CategoricalArrays.CategoricalPool{Char, UInt32}(… =&gt; 0.297476
-  CategoricalValue(CategoricalArrays.CategoricalPool{Char, UInt32}(… =&gt; 0.630685
-  CategoricalValue(CategoricalArrays.CategoricalPool{Char, UInt32}(… =&gt; 3.52697</code></pre><p>Unseen classes are tracked, when using <code>CategoricalArrays</code>, as here:</p><pre><code class="language-julia hljs"># find &#39;C&#39;-free indices
+MulticlassFScore(beta=0.5, average=MacroAvg())(ŷ, y,  class_weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1.5302442229521906</code></pre><pre><code class="language-julia hljs">MulticlassFScore(beta=0.5, average=NoAvg())(ŷ, y,  class_weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">LittleDict{CategoricalArrays.CategoricalValue{Char, UInt32}, Float64, Tuple{CategoricalArrays.CategoricalValue{Char, UInt32}, CategoricalArrays.CategoricalValue{Char, UInt32}, CategoricalArrays.CategoricalValue{Char, UInt32}}, Tuple{Float64, Float64, Float64}} with 3 entries:
+  CategoricalValue(CategoricalArrays.CategoricalPool{Char, UInt32}(… =&gt; 0.329284
+  CategoricalValue(CategoricalArrays.CategoricalPool{Char, UInt32}(… =&gt; 0.658892
+  CategoricalValue(CategoricalArrays.CategoricalPool{Char, UInt32}(… =&gt; 3.60256</code></pre><p>Unseen classes are tracked, when using <code>CategoricalArrays</code>, as here:</p><pre><code class="language-julia hljs"># find &#39;C&#39;-free indices
 mask = y .!= &#39;C&#39; .&amp;&amp; ŷ .!= &#39;C&#39;;
 # remove observations with &#39;C&#39; class::
 y = y[mask]
@@ -63,9 +63,9 @@ ŷ = ŷ[mask]
 ┌─────────┼────┬────┬────┤
 │Predicted│ A  │ B  │ C  │
 ├─────────┼────┼────┼────┤
-│    A    │ 99 │115 │ 0  │
+│    A    │103 │103 │ 0  │
 ├─────────┼────┼────┼────┤
-│    B    │122 │104 │ 0  │
+│    B    │116 │113 │ 0  │
 ├─────────┼────┼────┼────┤
 │    C    │ 0  │ 0  │ 0  │
 └─────────┴────┴────┴────┘
@@ -133,34 +133,34 @@ y = rand(20)
 ŷ = [Normal(rand(), 0.5) for i in 1:20]
 ŷ[1]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Normal distribution
 Parameters:
-  μ = 0.981210228119311
-  σ = 0.5</code></pre><pre><code class="language-julia hljs">log_loss(ŷ, y)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">0.613721655259859</code></pre><pre><code class="language-julia hljs">weights = rand(20)
-log_loss(ŷ, y, weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">0.318080621634587</code></pre><pre><code class="language-julia hljs">weights = rand(20)
+  μ = 0.1961905526565817
+  σ = 0.5</code></pre><pre><code class="language-julia hljs">log_loss(ŷ, y)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">0.41239887843979306</code></pre><pre><code class="language-julia hljs">weights = rand(20)
+log_loss(ŷ, y, weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">0.19538517549631013</code></pre><pre><code class="language-julia hljs">weights = rand(20)
 measurements(log_loss, ŷ, y, weights)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">20-element Vector{Float64}:
- 0.11341574713158585
- 0.1706211961502587
- 0.009905120769915494
- 0.06441546641396231
- 0.1850395452253204
- 0.14609966943368624
- 0.18426228243832207
- 0.23058944913081628
- 1.5158123910832477
- 0.6569175120199412
- 0.21616539836868148
- 0.4416556108616731
- 0.13188209907111914
- 0.7460152293137169
- 0.005067115980136191
- 0.4757579510471955
- 0.0717204728239248
- 0.16600381619702262
- 0.09689067717760606
- 0.0006517788480420507</code></pre><p>An example with <code>Count</code> (integer) data:</p><pre><code class="language-julia hljs">y = rand(1:10, 20)
+ 0.11091685686811592
+ 0.07045839739324208
+ 0.12240399914347122
+ 0.16175542480810998
+ 0.07814733797429933
+ 0.04724294994288968
+ 0.09339002529360715
+ 0.37011801084926066
+ 0.27600822817596
+ 0.07342529201817262
+ 0.06697764401434524
+ 0.1611184230575333
+ 0.03704804917565168
+ 0.16622690321025185
+ 0.10065479750270581
+ 0.1035659319796061
+ 0.08664291487071638
+ 0.17344462430748947
+ 0.0208652734034816
+ 0.06940223866297167</code></pre><p>An example with <code>Count</code> (integer) data:</p><pre><code class="language-julia hljs">y = rand(1:10, 20)
 ŷ = [Poisson(10*rand()) for i in 1:20]
 ŷ[1]</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Poisson distribution
 Parameters:
-  λ = 1.2760414732285819</code></pre><pre><code class="language-julia hljs">brier_loss(ŷ, y)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">-0.02941096478307459</code></pre><h2 id="Non-probabilistic-clustering"><a class="docs-heading-anchor" href="#Non-probabilistic-clustering">Non-probabilistic clustering</a><a id="Non-probabilistic-clustering-1"></a><a class="docs-heading-anchor-permalink" href="#Non-probabilistic-clustering" title="Permalink"></a></h2><pre><code class="language-julia hljs">using StatisticalMeasures
+  λ = 1.4300961265803802</code></pre><pre><code class="language-julia hljs">brier_loss(ŷ, y)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">0.0670575543049001</code></pre><h2 id="Non-probabilistic-clustering"><a class="docs-heading-anchor" href="#Non-probabilistic-clustering">Non-probabilistic clustering</a><a id="Non-probabilistic-clustering-1"></a><a class="docs-heading-anchor-permalink" href="#Non-probabilistic-clustering" title="Permalink"></a></h2><pre><code class="language-julia hljs">using StatisticalMeasures
 using CategoricalArrays
 
 y = [&quot;red&quot;, &quot;blue&quot;, &quot;blue&quot;, &quot;green&quot;, &quot;green&quot;, &quot;green&quot;, &quot;red&quot;] |&gt; categorical
