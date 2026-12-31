@@ -288,6 +288,31 @@ end
     # σ * (z * (2Φ(z) - 1) + 2ϕ(z) - 1/√π) for μ = 1.5, σ = 2.0, y = 2.3 (z = 0.4)
     @test crps([Distributions.Normal(1.5, 2.0)], [2.3]) ≈ 0.5933761806942994 atol=1e-10
 
+    # Uniform distribution
+    @test crps([Distributions.Uniform(0.0, 2.0)], [-1.0]) ≈ 1.0 + 2.0 / 3
+    @test crps([Distributions.Uniform(0.0, 2.0)], [3.0]) ≈ 1.0 + 2.0 / 3
+    @test crps([Distributions.Uniform(0.0, 2.0)], [1.0]) ≈ 2.0 / 12
+    @test crps([Distributions.Uniform(1.0, 4.0)], [2.0]) ≈ 3.0 * (1 / 3 - (1 / 3) * (2 / 3))
+
+    # Exponential distribution
+    @test crps([Distributions.Exponential(2.0)], [-1.0]) ≈ 1.0 + 1.0
+    @test crps([Distributions.Exponential(2.0)], [0.0]) ≈ 1.0
+    @test crps([Distributions.Exponential(2.0)], [3.0]) ≈
+        3.0 + 4.0 * exp(-1.5) - 3.0
+
+    # Laplace distribution
+    @test crps([Distributions.Laplace(1.0, 2.0)], [1.0]) ≈ 0.5
+    @test crps([Distributions.Laplace(1.0, 2.0)], [3.0]) ≈
+        2.0 + 2.0 * (exp(-1.0) - 0.75)
+
+    # Logistic distribution
+    @test crps([Distributions.Logistic(1.0, 2.0)], [1.0]) ≈ 2.0 * (log(4.0) - 1.0)
+    let d_log = Distributions.Logistic(1.0, 2.0), y_log = 2.5
+        rng_log = srng(123)
+        draws_log = rand(rng_log, d_log, 20_000)
+        @test crps([d_log], [y_log]) ≈ crps([draws_log], [y_log]) atol=0.03
+    end
+
     # DiscreteNonParametric
     d_point = Distributions.DiscreteNonParametric([3.0], [1.0])
     @test crps([d_point], [3.0]) == 0.0
@@ -316,8 +341,8 @@ end
     @test_throws StatisticalMeasures.ERR_CRPS_EMPTY_DRAWS crps([Float64[]], [1.0])
 
     # Unsupported distribution
-    u = Distributions.Uniform(0, 1)
-    @test_throws StatisticalMeasures.err_crps_unsupported(u) crps([u], [0.5])
+    b = Distributions.Beta(2, 2)
+    @test_throws StatisticalMeasures.err_crps_unsupported(b) crps([b], [0.5])
 
     # Multiple observations, measurements, weights, and missing values
     yhat = [Distributions.Normal(0.0, 1.0), d_two, missing]

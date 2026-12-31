@@ -788,8 +788,9 @@ const ERR_CRPS_EMPTY_DRAWS = ArgumentError(
 )
 err_crps_unsupported(ŷ) = ArgumentError(
     "CRPS currently only supports `Distributions.Normal`, " *
-    "`Distributions.DiscreteNonParametric`, and `AbstractVector{<:Real}` draws; " *
-    "got `$(typeof(ŷ))`.",
+    "`Distributions.Uniform`, `Distributions.Exponential`, `Distributions.Laplace`, " *
+    "`Distributions.Logistic`, `Distributions.DiscreteNonParametric`, and " *
+    "`AbstractVector{<:Real}` draws; got `$(typeof(ŷ))`.",
 )
 
 struct CRPSOnScalars end
@@ -804,6 +805,31 @@ function (::CRPSOnScalars)(ŷ::Distributions.Normal, y::Real)
         2 * Distributions.pdf(std_normal, z) -
         inv(sqrt(convert(typeof(float(z)), π)))
     )
+end
+
+function (::CRPSOnScalars)(ŷ::Distributions.Uniform, y::Real)
+    a, b = Distributions.params(ŷ)
+    w = b - a
+    y_clamped = clamp(y, a, b)
+    u = (y_clamped - a) / w
+    return float(abs(y - y_clamped)) + w * (1 / 3 - u * (1 - u))
+end
+
+function (::CRPSOnScalars)(ŷ::Distributions.Exponential, y::Real)
+    θ = Distributions.scale(ŷ)
+    y < 0 && return float(-y) + θ / 2
+    return float(y) + 2 * θ * exp(-y / θ) - 1.5 * θ
+end
+
+function (::CRPSOnScalars)(ŷ::Distributions.Laplace, y::Real)
+    μ, θ = Distributions.params(ŷ)
+    d = abs(y - μ)
+    return float(d) + θ * (exp(-d / θ) - 0.75)
+end
+
+function (::CRPSOnScalars)(ŷ::Distributions.Logistic, y::Real)
+    θ = Distributions.scale(ŷ)
+    return -(θ * (1 + Distributions.logcdf(ŷ, y) + Distributions.logccdf(ŷ, y)))
 end
 
 # Assumes `xs` is sorted in ascending order.
@@ -883,7 +909,8 @@ as:
 = \\mathbb{E}_F[|X - y|] - \\frac{1}{2}\\mathbb{E}_F[|X - X'|]``
 
 Currently supported predictive representations for each observation in `ŷ`:
-- `Distributions.Normal`: exact closed-form evaluation.
+- `Distributions.Normal`, `Distributions.Uniform`, `Distributions.Exponential`,
+  `Distributions.Laplace`, `Distributions.Logistic`: exact closed-form evaluation.
 - `Distributions.DiscreteNonParametric`: exact ``O(K)`` evaluation from support and
   probabilities.
 - `AbstractVector{<:Real}`: empirical evaluation from Monte Carlo draws in ``O(N \\log N)``
