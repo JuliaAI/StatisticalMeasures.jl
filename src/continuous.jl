@@ -646,6 +646,121 @@ WillmottD
 const willmott_d = WillmottD()
 
 # -------------------------------------------------------------------------
+# D² Tweedie deviance score
+
+struct _D2TweedieDevianceScore{T<:Real}
+    power::T
+end
+
+function (m::_D2TweedieDevianceScore)(yhat, y)
+    p = m.power
+    y_sum = 0.0
+    n = 0
+    for (ŷ_i, y_i) in zip(yhat, y)
+        (ismissing(ŷ_i) || ismissing(y_i)) && continue
+        y_sum += y_i
+        n += 1
+    end
+    n == 0 && return NaN
+    μ = y_sum / n
+    num = 0.0
+    den = 0.0
+    for (ŷ_i, y_i) in zip(yhat, y)
+        (ismissing(ŷ_i) || ismissing(y_i)) && continue
+        num += Functions.tweedie_deviance(ŷ_i, y_i, p)
+        den += Functions.tweedie_deviance(μ, y_i, p)
+    end
+    return 1 - num / den
+end
+
+function (m::_D2TweedieDevianceScore)(yhat, y, w)
+    p = m.power
+    wy_sum = 0.0
+    w_sum = 0.0
+    for (ŷ_i, y_i, w_i) in zip(yhat, y, w)
+        (ismissing(ŷ_i) || ismissing(y_i) || ismissing(w_i)) && continue
+        wy_sum += w_i * y_i
+        w_sum += w_i
+    end
+    w_sum == 0 && return NaN
+    μ = wy_sum / w_sum
+    num = 0.0
+    den = 0.0
+    for (ŷ_i, y_i, w_i) in zip(yhat, y, w)
+        (ismissing(ŷ_i) || ismissing(y_i) || ismissing(w_i)) && continue
+        num += w_i * Functions.tweedie_deviance(ŷ_i, y_i, p)
+        den += w_i * Functions.tweedie_deviance(μ, y_i, p)
+    end
+    return 1 - num / den
+end
+
+function D2TweedieDevianceScore(power::Real)
+    0 < power < 1 && throw(Functions.err_tweedie_power(power))
+    return _D2TweedieDevianceScore(power) |> API.robust_measure |> API.fussy_measure
+end
+D2TweedieDevianceScore(; power=0.0) = D2TweedieDevianceScore(power)
+
+const D2TweedieDevianceScoreType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_D2TweedieDevianceScore}}
+
+@trait(
+    _D2TweedieDevianceScore,
+    consumes_multiple_observations = true,
+    kind_of_proxy = LearnAPI.Point(),
+    observation_scitype = Union{Missing,Infinite},
+    supports_weights = true,
+    orientation = Score(),
+    human_name = "D² Tweedie deviance score",
+)
+
+@fix_show D2TweedieDevianceScore::D2TweedieDevianceScoreType
+
+register(
+    D2TweedieDevianceScore,
+    "d2_tweedie",
+    "d2_poisson",
+    "d2_gamma",
+    "d2_inverse_gaussian",
+)
+
+const D2TweedieDevianceScoreDoc = docstring(
+    "D2TweedieDevianceScore(; power=0.0)",
+    scitype=DOC_INFINITE,
+    body=
+"""
+Computes the ``D^2`` fraction of Tweedie deviance explained for the given `power`
+parameter (`power <= 0` or `power >= 1`):
+
+``D^2 = 1 - \\frac{\\sum_i w_i \\, d_p(y_i, ŷ_i)}{\\sum_i w_i \\, d_p(y_i, \\bar{y}_w)}``
+
+where ``d_p(y, ŷ)`` is the unit Tweedie deviance (see [`Functions.tweedie_deviance`](@ref))
+and ``\\bar{y}_w`` is the (weighted) mean of the non-missing target values. Note that this
+measure is not symmetric in `ŷ` and `y` when `power != 0`.
+
+Special cases of `power`:
+- `0.0` (default): Normal (equivalent to [`RSquared`](@ref))
+- `1.0` (`d2_poisson`): Poisson (`y >= 0`, `ŷ > 0`)
+- `1.0 < power < 2.0`: Compound Poisson-Gamma (`y >= 0`, `ŷ > 0`)
+- `2.0` (`d2_gamma`): Gamma (`y > 0`, `ŷ > 0`)
+- `3.0` (`d2_inverse_gaussian`): Inverse Gaussian (`y > 0`, `ŷ > 0`)
+
+Observations with missing predictions or targets (or missing weights) are skipped. If no
+complete observations remain, `NaN` is returned.
+""",
+)
+
+"$D2TweedieDevianceScoreDoc"
+D2TweedieDevianceScore
+"$D2TweedieDevianceScoreDoc"
+const d2_tweedie = D2TweedieDevianceScore()
+"$D2TweedieDevianceScoreDoc"
+const d2_poisson = D2TweedieDevianceScore(power=1.0)
+"$D2TweedieDevianceScoreDoc"
+const d2_gamma = D2TweedieDevianceScore(power=2.0)
+"$D2TweedieDevianceScoreDoc"
+const d2_inverse_gaussian = D2TweedieDevianceScore(power=3.0)
+
+# -------------------------------------------------------------------------
 # Lin's concordance correlation coefficient
 
 # type for measure without argument checks:

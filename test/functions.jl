@@ -392,4 +392,50 @@ end
     @test Functions.multiclass_fscore(m, 1/3, Functions.MacroAvg(), weights) ≈ f1_macro_w
 end
 
+@testset "tweedie_deviance" begin
+    # power = 0 (Normal)
+    @test Functions.tweedie_deviance(3.0, 5.0, 0) ≈ 4.0
+    @test Functions.tweedie_deviance(-2.0, 1.0) ≈ 9.0
+    @test Functions.tweedie_deviance(2.5, 2.5, 0.0) == 0.0
+
+    # power = 1 (Poisson)
+    @test Functions.tweedie_deviance(2.0, 0.0, 1) ≈ 4.0
+    @test Functions.tweedie_deviance(0.0, 0.0, 1) == 0.0
+    @test Functions.tweedie_deviance(2.0, 3.0, 1) ≈ 2 * (3 * log(3 / 2) - (3 - 2))
+    @test_throws Functions.err_tweedie_y_nonneg(-1.0, 1) Functions.tweedie_deviance(1.0, -1.0, 1)
+    @test_throws Functions.err_tweedie_yhat_nonneg(-1.0, 1) Functions.tweedie_deviance(-1.0, 1.0, 1)
+    @test_throws Functions.err_tweedie_yhat_pos_when_y_pos(0.0, 1) Functions.tweedie_deviance(0.0, 1.0, 1)
+
+    # power = 2 (Gamma)
+    @test Functions.tweedie_deviance(2.0, 2.0, 2) == 0.0
+    @test Functions.tweedie_deviance(4.0, 2.0, 2) ≈ 2 * (log(2.0) + 0.5 - 1.0)
+    @test_throws Functions.err_tweedie_y_pos(0.0, 2) Functions.tweedie_deviance(1.0, 0.0, 2)
+    @test_throws Functions.err_tweedie_yhat_pos(0.0, 2) Functions.tweedie_deviance(0.0, 1.0, 2)
+
+    # 1 < power < 2 (Compound Poisson-Gamma)
+    @test Functions.tweedie_deviance(2.0, 0.0, 1.5) ≈ 2 * (2.0^0.5 / 0.5)
+    @test Functions.tweedie_deviance(2.0, 2.0, 1.5) ≈ 0.0 atol=1e-12
+    @test Functions.tweedie_deviance(2.0, 3.0, 1 + 1e-7) ≈
+        Functions.tweedie_deviance(2.0, 3.0, 1) atol=1e-5
+    @test Functions.tweedie_deviance(2.0, 3.0, 2 - 1e-7) ≈
+        Functions.tweedie_deviance(2.0, 3.0, 2) atol=1e-5
+    @test_throws Functions.err_tweedie_y_nonneg(-0.5, 1.5) Functions.tweedie_deviance(1.0, -0.5, 1.5)
+    @test_throws Functions.err_tweedie_yhat_pos_when_y_pos(0.0, 1.5) Functions.tweedie_deviance(0.0, 1.0, 1.5)
+
+    # power > 2 (Inverse Gaussian, p = 3)
+    @test Functions.tweedie_deviance(2.0, 2.0, 3) ≈ 0.0 atol=1e-12
+    @test Functions.tweedie_deviance(2.0, 4.0, 3) ≈ (4.0 - 2.0)^2 / (4.0 * 2.0^2)
+    @test_throws Functions.err_tweedie_y_pos(0.0, 3) Functions.tweedie_deviance(1.0, 0.0, 3)
+    @test_throws Functions.err_tweedie_yhat_pos(0.0, 3) Functions.tweedie_deviance(0.0, 1.0, 3)
+
+    # power < 0
+    @test Functions.tweedie_deviance(2.0, 2.0, -1) ≈ 0.0 atol=1e-12
+    @test Functions.tweedie_deviance(3.0, -2.0, -1) ≈
+        2 * (0.0 - (-2.0) * 3.0^2 / 2 + 3.0^3 / 3)
+    @test_throws Functions.err_tweedie_yhat_pos(0.0, -1) Functions.tweedie_deviance(0.0, 1.0, -1)
+
+    # invalid power in (0, 1)
+    @test_throws Functions.err_tweedie_power(0.5) Functions.tweedie_deviance(1.0, 1.0, 0.5)
+end
+
 true

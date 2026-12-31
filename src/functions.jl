@@ -26,6 +26,89 @@ _softplus(x::T) where T<:Real = x > zero(T) ? x + log1p(exp(-x)) : log1p(exp(x))
 log_cosh(x::T) where T<:Real = x + _softplus(-2x) - log(convert(T, 2))
 log_cosh_difference(yhat, y) = log_cosh(yhat - y)
 
+err_tweedie_power(power) = DomainError(
+    power,
+    "Tweedie deviance is only defined for `power <= 0` or `power >= 1`.",
+)
+err_tweedie_y_nonneg(y, power) = DomainError(
+    y,
+    "Tweedie deviance with `power == $power` requires `y >= 0` (`y` the ground truth).",
+)
+err_tweedie_yhat_nonneg(yhat, power) = DomainError(
+    yhat,
+    "Tweedie deviance with `power == $power` requires `ŷ >= 0` (`ŷ` the prediction).",
+)
+err_tweedie_yhat_pos_when_y_pos(yhat, power) = DomainError(
+    yhat,
+    "Tweedie deviance with `power == $power` requires `ŷ > 0` when `y > 0` (`ŷ` the prediction).",
+)
+err_tweedie_y_pos(y, power) = DomainError(
+    y,
+    "Tweedie deviance with `power == $power` requires `y > 0` (`y` the ground truth).",
+)
+err_tweedie_yhat_pos(yhat, power) = DomainError(
+    yhat,
+    "Tweedie deviance with `power == $power` requires `ŷ > 0` (`ŷ` the prediction).",
+)
+
+"""
+    Functions.tweedie_deviance(ŷ, y, power=0)
+
+Return the unit Tweedie deviance between prediction `ŷ` and ground truth `y` for the
+specified Tweedie `power` parameter (`power <= 0` or `power >= 1`). Note that this
+deviance is not symmetric in `ŷ` and `y` when `power != 0`.
+
+Special cases:
+- `power == 0`: Normal, ``(y - ŷ)^2``
+- `power == 1`: Poisson, ``2 (y \\log(y / ŷ) - (y - ŷ))``
+- `power == 2`: Gamma, ``2 (\\log(ŷ / y) + y / ŷ - 1)``
+- Otherwise: ``2 \\left(\\frac{\\max(y, 0)^{2-p}}{(1-p)(2-p)} - \\frac{y ŷ^{1-p}}{1-p} + \\frac{ŷ^{2-p}}{2-p}\\right)``
+"""
+function tweedie_deviance(yhat::Real, y::Real, power::Real=0)
+    T = float(promote_type(typeof(yhat), typeof(y), typeof(power)))
+    ŷ = convert(T, yhat)
+    y_ = convert(T, y)
+    p = convert(T, power)
+    if 0 < p < 1
+        throw(err_tweedie_power(power))
+    elseif p == 0
+        return (y_ - ŷ)^2
+    elseif p == 1
+        y_ < 0 && throw(err_tweedie_y_nonneg(y, power))
+        ŷ < 0 && throw(err_tweedie_yhat_nonneg(yhat, power))
+        y_ == 0 && ŷ == 0 && return zero(T)
+        ŷ == 0 && throw(err_tweedie_yhat_pos_when_y_pos(yhat, power))
+        y_ == 0 && return 2 * ŷ
+        return 2 * (y_ * log(y_ / ŷ) - (y_ - ŷ))
+    elseif p == 2
+        y_ <= 0 && throw(err_tweedie_y_pos(y, power))
+        ŷ <= 0 && throw(err_tweedie_yhat_pos(yhat, power))
+        return 2 * (log(ŷ / y_) + y_ / ŷ - 1)
+    elseif p < 0
+        ŷ <= 0 && throw(err_tweedie_yhat_pos(yhat, power))
+        term1 = max(y_, zero(T))^(2 - p) / ((1 - p) * (2 - p))
+        term2 = y_ * ŷ^(1 - p) / (1 - p)
+        term3 = ŷ^(2 - p) / (2 - p)
+        return 2 * (term1 - term2 + term3)
+    elseif 1 < p < 2
+        y_ < 0 && throw(err_tweedie_y_nonneg(y, power))
+        ŷ < 0 && throw(err_tweedie_yhat_nonneg(yhat, power))
+        y_ == 0 && ŷ == 0 && return zero(T)
+        ŷ == 0 && throw(err_tweedie_yhat_pos_when_y_pos(yhat, power))
+        term1 = y_^(2 - p) / ((1 - p) * (2 - p))
+        term2 = y_ * ŷ^(1 - p) / (1 - p)
+        term3 = ŷ^(2 - p) / (2 - p)
+        return 2 * (term1 - term2 + term3)
+    else # p > 2
+        y_ <= 0 && throw(err_tweedie_y_pos(y, power))
+        ŷ <= 0 && throw(err_tweedie_yhat_pos(yhat, power))
+        term1 = y_^(2 - p) / ((1 - p) * (2 - p))
+        term2 = y_ * ŷ^(1 - p) / (1 - p)
+        term3 = ŷ^(2 - p) / (2 - p)
+        return 2 * (term1 - term2 + term3)
+    end
+end
+
 
 # # CONFUSION MATRIX AT THRESHOLDS
 

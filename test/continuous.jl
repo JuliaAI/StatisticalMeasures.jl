@@ -117,4 +117,72 @@ end
     @test !traits.supports_class_weights
 end
 
+@testset "D2TweedieDevianceScore" begin
+    y = [1.0, 2.0, 3.0, 4.0]
+    yhat = [1.2, 1.8, 3.1, 3.9]
+    w = [1.0, 2.0, 1.5, 0.5]
+
+    # power = 0 matches RSquared
+    @test d2_tweedie(yhat, y) ≈ rsq(yhat, y)
+    @test D2TweedieDevianceScore(power=0.0)(yhat, y) ≈ rsq(yhat, y)
+    @test D2TweedieDevianceScore(0)(yhat, y) ≈ rsq(yhat, y)
+    @test d2_tweedie === D2TweedieDevianceScore()
+    @test d2_poisson === D2TweedieDevianceScore(power=1.0)
+    @test d2_gamma === D2TweedieDevianceScore(power=2.0)
+    @test d2_inverse_gaussian === D2TweedieDevianceScore(power=3.0)
+
+    # perfect and constant-mean predictions across powers
+    for p in (-1.0, 0.0, 1.0, 1.5, 2.0, 3.0)
+        m = D2TweedieDevianceScore(power=p)
+        @test m(y, y) ≈ 1.0
+        @test m(fill(mean(y), length(y)), y) ≈ 0.0 atol=1e-12
+        # weighted constant-mean prediction
+        wmean = sum(w .* y) / sum(w)
+        @test m(fill(wmean, length(y)), y, w) ≈ 0.0 atol=1e-12
+        @test m(y, y, w) ≈ 1.0
+    end
+
+    # explicit weighted check for power = 0 and power = 2
+    wmean = sum(w .* y) / sum(w)
+    @test d2_tweedie(yhat, y, w) ≈
+        1 - sum(w .* (y .- yhat).^2) / sum(w .* (y .- wmean).^2)
+    @test d2_gamma(yhat, y, w) ≈
+        1 - sum(w .* Functions.tweedie_deviance.(yhat, y, 2)) /
+            sum(w .* Functions.tweedie_deviance.(wmean, y, 2))
+
+    # zeros in y for Poisson (p=1) and Compound Poisson-Gamma (p=1.5)
+    y0 = [0.0, 1.0, 2.0, 0.0]
+    yhat0 = [0.2, 1.1, 1.8, 0.3]
+    for p in (1.0, 1.5)
+        μ0 = mean(y0)
+        expected = 1 - sum(Functions.tweedie_deviance.(yhat0, y0, p)) /
+                       sum(Functions.tweedie_deviance.(μ0, y0, p))
+        @test D2TweedieDevianceScore(power=p)(yhat0, y0) ≈ expected
+    end
+
+    # missing values and empty inputs
+    ym = [1.0, missing, 3.0, 4.0]
+    yhatm = [1.2, 2.0, missing, 3.8]
+    wm = [1.0, 2.0, 3.0, 4.0]
+    @test d2_gamma(yhatm, ym) ≈ d2_gamma([1.2, 3.8], [1.0, 4.0])
+    @test d2_gamma(yhatm, ym, wm) ≈ d2_gamma([1.2, 3.8], [1.0, 4.0], [1.0, 4.0])
+    @test isnan(d2_tweedie(Float64[], Float64[]))
+    @test isnan(d2_tweedie([1.0, missing], [missing, 2.0]))
+    @test isnan(d2_tweedie([1.0, 2.0], [1.0, 2.0], [0.0, 0.0]))
+
+    # error handling
+    @test_throws Functions.err_tweedie_power(0.5) D2TweedieDevianceScore(power=0.5)
+    @test_throws Functions.err_tweedie_power(0.5) D2TweedieDevianceScore(0.5)
+    @test_throws DimensionMismatch d2_tweedie([1.0], Float64[])
+
+    # traits
+    m = D2TweedieDevianceScore()
+    @test API.consumes_multiple_observations(m)
+    @test API.kind_of_proxy(m) == StatisticalMeasures.LearnAPI.Point()
+    @test API.observation_scitype(m) == Union{Missing,ST.Infinite}
+    @test API.supports_weights(m)
+    @test !API.supports_class_weights(m)
+    @test API.orientation(m) == API.Score()
+end
+
 true
