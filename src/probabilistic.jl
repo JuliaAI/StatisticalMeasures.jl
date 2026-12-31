@@ -779,3 +779,124 @@ ContinuousBoyceIndex
 const cbi = ContinuousBoyceIndex()
 "$ContinuousBoyceIndexDoc"
 const continuous_boyce_index = ContinuousBoyceIndex()
+
+# ---------------------------------------------------------------------
+# ContinuousRankedProbabilityScore (CRPS)
+
+const ERR_CRPS_EMPTY_DRAWS = ArgumentError(
+    "Cannot compute CRPS for an empty vector of draws."
+)
+err_crps_unsupported(ŷ) = ArgumentError(
+    "CRPS currently only supports `Distributions.Normal`, " *
+    "`Distributions.DiscreteNonParametric`, and `AbstractVector{<:Real}` draws; " *
+    "got `$(typeof(ŷ))`.",
+)
+
+struct CRPSOnScalars end
+
+function (::CRPSOnScalars)(ŷ::Distributions.Normal, y::Real)
+    μ, σ = Distributions.params(ŷ)
+    σ == 0 && return float(abs(y - μ))
+    z = (y - μ) / σ
+    std_normal = Distributions.Normal()
+    return σ * (
+        z * (2 * Distributions.cdf(std_normal, z) - 1) +
+        2 * Distributions.pdf(std_normal, z) -
+        inv(sqrt(convert(typeof(float(z)), π)))
+    )
+end
+
+# Assumes `xs` is sorted in ascending order.
+function _crps_discrete(xs::AbstractVector{<:Real}, ps, y::Real)
+    T = float(promote_type(eltype(xs), eltype(ps), typeof(y)))
+    ead = zero(T)       # E[|X - y|]
+    half_diff = zero(T) # 0.5 * E[|X - X'|]
+    cdf_prev = zero(T)
+    px_prev = zero(T)
+    for (x, p) in zip(xs, ps)
+        x_t = convert(T, x)
+        p_t = convert(T, p)
+        ead += p_t * abs(x_t - y)
+        half_diff += p_t * (x_t * cdf_prev - px_prev)
+        cdf_prev += p_t
+        px_prev += p_t * x_t
+    end
+    return ead - half_diff
+end
+
+function (::CRPSOnScalars)(ŷ::Distributions.DiscreteNonParametric, y::Real)
+    return _crps_discrete(Distributions.support(ŷ), Distributions.probs(ŷ), y)
+end
+
+function (::CRPSOnScalars)(ŷ::AbstractVector{<:Real}, y::Real)
+    n = length(ŷ)
+    n == 0 && throw(ERR_CRPS_EMPTY_DRAWS)
+    return _crps_discrete(sort(ŷ), Iterators.repeated(inv(float(n)), n), y)
+end
+
+(::CRPSOnScalars)(ŷ, y) = throw(err_crps_unsupported(ŷ))
+
+_ContinuousRankedProbabilityScore() =
+    multimeasure(supports_missings_measure(CRPSOnScalars()))
+
+const _ContinuousRankedProbabilityScoreType = API.Multimeasure{
+    <:API.SupportsMissingsMeasure{<:CRPSOnScalars}
+}
+
+ContinuousRankedProbabilityScore() =
+    fussy_measure(_ContinuousRankedProbabilityScore() |> robust_measure)
+
+const ContinuousRankedProbabilityScoreType =
+    API.FussyMeasure{<:API.RobustMeasure{<:_ContinuousRankedProbabilityScoreType}}
+
+@fix_show ContinuousRankedProbabilityScore::ContinuousRankedProbabilityScoreType
+
+@trait(
+    _ContinuousRankedProbabilityScoreType,
+    consumes_multiple_observations = true,
+    kind_of_proxy = LearnAPI.Distribution(),
+    observation_scitype = Union{Missing,Infinite},
+    supports_weights = true,
+    supports_class_weights = false,
+    orientation = Loss(),
+    human_name = "continuous ranked probability score",
+)
+
+register(
+    ContinuousRankedProbabilityScore,
+    "crps",
+    "continuous_ranked_probability_score",
+)
+
+const ContinuousRankedProbabilityScoreDoc = docstring(
+    "ContinuousRankedProbabilityScore()",
+    body=
+"""
+Computes the Continuous Ranked Probability Score (CRPS) as a mean of observational losses
+(or weighted mean when `weights` are provided). Lower values indicate better predictions,
+with `0` corresponding to a point mass at the observed value `y`.
+
+For a predictive distribution ``F`` and ground truth ``y \\in \\mathbb{R}``, CRPS is defined
+as:
+
+``\\operatorname{CRPS}(F, y) = \\int_{-\\infty}^{\\infty} (F(x) - \\mathbf{1}\\{y \\le x\\})^2\\,dx
+= \\mathbb{E}_F[|X - y|] - \\frac{1}{2}\\mathbb{E}_F[|X - X'|]``
+
+Currently supported predictive representations for each observation in `ŷ`:
+- `Distributions.Normal`: exact closed-form evaluation.
+- `Distributions.DiscreteNonParametric`: exact ``O(K)`` evaluation from support and
+  probabilities.
+- `AbstractVector{<:Real}`: empirical evaluation from Monte Carlo draws in ``O(N \\log N)``
+  time.
+
+Reference: Gneiting and Raftery [(2007)](https://doi.org/10.1198/016214506000001437).
+""",
+    scitype=DOC_INFINITE,
+)
+
+"$ContinuousRankedProbabilityScoreDoc"
+ContinuousRankedProbabilityScore
+"$ContinuousRankedProbabilityScoreDoc"
+const crps = ContinuousRankedProbabilityScore()
+"$ContinuousRankedProbabilityScoreDoc"
+const continuous_ranked_probability_score = crps
