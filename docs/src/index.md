@@ -1,19 +1,18 @@
 ```@raw html
 <script async defer src="https://buttons.github.io/buttons.js"></script>
 
-<div style="font-size:1.4em;font-weight:bold;">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:0.4em 0.6em;font-size:clamp(1.05rem, 3vw, 1.4em);font-weight:bold;margin-bottom:0.5em;">
   <a href="auto_generated_list_of_measures#aliases"
-    style="color: #9558B2;">List of measures</a>           &nbsp;|&nbsp;
+    style="color: #9558B2;">List of measures</a>
+  <span style="opacity:0.5;" aria-hidden="true">|</span>
   <a href="examples_of_usage"
     style="color: #389826;">Examples</a>
 </div>
 
-<span style="color: #9558B2;font-size:4.5em;">
-StatisticalMeasures.jl</span>
-<br>
-<span style="color: #9558B2;font-size:1.6em;font-style:italic;">
-Measures (metrics) for statistics and machine learning</span>
-<br><br>
+<div style="color: #9558B2;font-size:clamp(1.75rem, 6.5vw, 4.5em);line-height:1.15;overflow-wrap:anywhere;">
+StatisticalMeasures.jl</div>
+<div style="color: #9558B2;font-size:clamp(1.1rem, 3.2vw, 1.6em);line-height:1.3;font-style:italic;margin-bottom:1em;">
+Measures (metrics) for statistics and machine learning</div>
 ```
 
 # Overview
