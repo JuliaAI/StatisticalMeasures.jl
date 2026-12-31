@@ -276,4 +276,67 @@ end
     @test isnothing(StatisticalMeasures.l2_check("dummy", yhat[1:0], Float64[]))
 end
 
+@testset "ContinuousRankedProbabilityScore" begin
+    @test crps === continuous_ranked_probability_score ===
+        ContinuousRankedProbabilityScore()
+
+    # Normal distribution
+    @test crps([Distributions.Normal(3.0, 0.0)], [3.0]) == 0.0
+    @test crps([Distributions.Normal(3.0, 0.0)], [5.0]) == 2.0
+    @test crps([Distributions.Normal(0.0, 1.0)], [0.0]) ≈ (sqrt(2) - 1) / sqrt(π)
+    # Reference value computed from closed-form Normal CRPS:
+    # σ * (z * (2Φ(z) - 1) + 2ϕ(z) - 1/√π) for μ = 1.5, σ = 2.0, y = 2.3 (z = 0.4)
+    @test crps([Distributions.Normal(1.5, 2.0)], [2.3]) ≈ 0.5933761806942994 atol=1e-10
+
+    # DiscreteNonParametric
+    d_point = Distributions.DiscreteNonParametric([3.0], [1.0])
+    @test crps([d_point], [3.0]) == 0.0
+    @test crps([d_point], [1.0]) == 2.0
+
+    d_two = Distributions.DiscreteNonParametric([1.0, 3.0], [0.4, 0.6])
+    @test crps([d_two], [2.0]) ≈ 0.52
+
+    # Compare O(K) implementation against naive O(K^2) formula
+    xs = [-2.5, -0.3, 0.0, 1.7, 4.2]
+    ps = [0.1, 0.25, 0.15, 0.3, 0.2]
+    d_multi = Distributions.DiscreteNonParametric(xs, ps)
+    y_val = 0.8
+    naive_crps = sum(ps[i] * abs(xs[i] - y_val) for i in eachindex(xs)) -
+        0.5 * sum(ps[i] * ps[j] * abs(xs[i] - xs[j]) for i in eachindex(xs), j in eachindex(xs))
+    @test crps([d_multi], [y_val]) ≈ naive_crps
+
+    # Monte Carlo draws (AbstractVector{<:Real})
+    draws = [3.0, 1.0, 2.0, 1.0]
+    d_emp = Distributions.DiscreteNonParametric([1.0, 2.0, 3.0], [0.5, 0.25, 0.25])
+    @test crps([draws], [2.2]) ≈ crps([d_emp], [2.2])
+
+    rng = srng(42)
+    mc_draws = rand(rng, Distributions.Normal(1.5, 2.0), 10_000)
+    @test crps([mc_draws], [2.3]) ≈ crps([Distributions.Normal(1.5, 2.0)], [2.3]) atol=0.03
+    @test_throws StatisticalMeasures.ERR_CRPS_EMPTY_DRAWS crps([Float64[]], [1.0])
+
+    # Unsupported distribution
+    u = Distributions.Uniform(0, 1)
+    @test_throws StatisticalMeasures.err_crps_unsupported(u) crps([u], [0.5])
+
+    # Multiple observations, measurements, weights, and missing values
+    yhat = [Distributions.Normal(0.0, 1.0), d_two, missing]
+    y = [0.0, 2.0, 1.0]
+    w = [1.0, 3.0, 2.0]
+    c1 = (sqrt(2) - 1) / sqrt(π)
+    c2 = 0.52
+    @test measurements(crps, yhat[1:2], y[1:2]) ≈ [c1, c2]
+    @test crps(yhat, y) ≈ (c1 + c2) / 3
+    @test crps(yhat, y, w) ≈ (1.0 * c1 + 3.0 * c2) / 3
+
+    # Traits
+    m = ContinuousRankedProbabilityScore()
+    @test API.consumes_multiple_observations(m)
+    @test API.kind_of_proxy(m) == StatisticalMeasures.LearnAPI.Distribution()
+    @test API.observation_scitype(m) == Union{Missing,ST.Infinite}
+    @test API.supports_weights(m)
+    @test !API.supports_class_weights(m)
+    @test API.orientation(m) == API.Loss()
+end
+
 true
