@@ -252,7 +252,6 @@ const BalancedAccuracyType = API.FussyMeasure{
 }
 
 nlevels(y) = length(unique(skipmissing(y)))
-nlevels(y::CategoricalArrays.CatArrOrSub) = length(CategoricalArrays.levels(y))
 spread(y) = length(collect(y))/nlevels(y)
 function adjust_bac(score, nlevels)
     chance = 1 / nlevels
