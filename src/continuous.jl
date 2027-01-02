@@ -543,6 +543,7 @@ const median_absolute_error = mdae
 struct _RSquared  end
 
 function (::_RSquared)(yhat, y)
+    yhat, y = API.skipinvalid(yhat, y, skipnan=false)
     numerator = LPSumLoss()(yhat, y) # sum of squared differences, handling `missing`s`
     μ = aggregate(y) # mean, handling `missing`s
     denominator = aggregate(η -> (η - μ)^2, y, mode=Sum())
@@ -600,6 +601,7 @@ const rsquared = rsq
 struct _WillmottD end
 
 function (::_WillmottD)(yhat, y)
+    yhat, y = API.skipinvalid(yhat, y, skipnan=false)
     μ = aggregate(y)  # mean
     # numerator: Σ_i (ŷ_i - y_i)^2
     num = LPSumLoss(p=2)(yhat, y)
@@ -767,6 +769,7 @@ const d2_inverse_gaussian = D2TweedieDevianceScore(power=3.0)
 struct _ConcordanceCorrelationCoefficient end
 
 function (::_ConcordanceCorrelationCoefficient)(yhat, y)
+    yhat, y = API.skipinvalid(yhat, y, skipnan=false)
     μyhat = aggregate(yhat)  # mean
     μy = aggregate(y)        # mean
     varyhat = aggregate(η -> (η - μyhat)^2, yhat)

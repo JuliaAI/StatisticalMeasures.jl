@@ -185,4 +185,12 @@ end
     @test API.orientation(m) == API.Score()
 end
 
+@testset "missing pairs are skipped" begin
+    yhat = [100.0, 101.0, 103.0, missing]
+    y = [100.0, 101.0, 102.0, missing]
+    for measure in (rsq, willmott_d, lin_ccc)
+        @test measure(yhat, y) ≈ measure(yhat[1:3], y[1:3])
+    end
+end
+
 true
