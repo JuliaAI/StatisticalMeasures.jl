@@ -80,6 +80,12 @@ end
     sk_adjusted_bacc_w = -0.1224115782644738
     @test BalancedAccuracy(adjusted=true)(ŷ, y, w) ≈ sk_adjusted_bacc_w
 
+    # levels that do not occur in `y` are not counted, as in scikit-learn:
+    y3 = categorical([1, 1, 1, 2], levels=[1, 2, 3])
+    yhat3 = categorical([1, 1, 1, 1], levels=[1, 2, 3])
+    @test bacc(yhat3, y3) ≈ 0.5
+    @test BalancedAccuracy(adjusted=true)(yhat3, y3) ≈ 0 atol=1e-12
+
     ## matthews correlation
     sk_mcc = -0.09759509982785947
     @test mcc(ŷ, y) == matthews_correlation(ŷ, y) ≈ sk_mcc
